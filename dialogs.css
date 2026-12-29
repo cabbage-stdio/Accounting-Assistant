@@ -1,0 +1,187 @@
+dialog {
+  background: #1b1d21; color: var(--text); padding: 0;
+  position: fixed; inset: 0;
+  width: min(440px, 94vw); max-width: 96vw; max-height: 94vh; overflow: auto;
+  border: 1px solid #ffffff17; border-radius: 20px;
+  box-shadow: 0 16px 64px #0007;
+}
+dialog::backdrop { background: #050608a8; backdrop-filter: blur(3px) }
+dialog:not([open]), dialog:not([open])::backdrop { pointer-events: none }
+dialog.instant-close, dialog.instant-close::backdrop { transition: none }
+@media (prefers-reduced-motion: no-preference) {
+  dialog, dialog::backdrop {
+    opacity: 0;
+    transition: opacity .13s ease-out, transform .13s var(--ease-out),
+                display .13s allow-discrete, overlay .13s allow-discrete;
+  }
+  dialog { transform: translateY(4px) scale(.985) }
+  dialog[open], dialog[open]::backdrop { opacity: 1; transform: none; transition-duration: .2s }
+  @starting-style {
+    dialog[open] { opacity: 0; transform: translateY(8px) scale(.975) }
+    dialog[open]::backdrop { opacity: 0 }
+  }
+}
+form { padding: 24px }
+.modalHead, .modalActions { display:flex; align-items:center; justify-content: space-between }
+.modalHead { margin-bottom: 20px }
+.modalHead .icon { margin-right: -6px }
+.modalHead h2 { font-size: 18px }
+.modalActions { justify-content: flex-end; align-items: center; gap: 12px; margin-top: 24px }
+.modalActions .primary { min-width: 92px }
+.modalActions .secondary:not(:hover) { background: transparent; border-color: transparent; color: #c7cbd1 }
+.danger { color: #ff897a; margin-right: auto; font-size: 13px }
+.danger:hover { text-decoration: underline }
+.clearCounts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 26px; padding: 15px; margin: 16px 0; background: var(--panel); border-radius: 12px }
+.clearCounts span { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--muted); font-size: 13px }
+.clearCounts b { color: var(--text); font-size: 15px }
+.confirmClear { display: flex; align-items: center; gap: 9px; margin-top: 18px; font-size: 14px; cursor: pointer }
+.confirmClear input { width: 16px; height: 16px; margin: 0; accent-color: #ff897a; cursor: pointer }
+form:has(.confirmClear) .primary { background: #ff897a }
+form:has(.confirmClear) .primary:enabled:hover { background: #ffa093 }
+.fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
+.fields label, .extra { display: grid; gap: 8px; color: #b4b8c0; font-size: 13px; min-width: 0 }
+.extra { margin: 20px 0 }
+.fields label:only-child { grid-column: span 2 }
+input, select {
+  appearance: auto; font-size: 14px; color: var(--text); background: #2a2a2e; border-radius: 8px; padding: 0 10px; border: 1px solid #ffffff0e;
+  min-width: 0; height: 38px;
+}
+.fields :is(input,select) { width: 100%; height: 40px; background: #272a2f }
+input::placeholder { color: #929299 }
+select { cursor: pointer }
+.typeSwitch { margin-top: 16px }
+.typeSwitch label { position: relative; cursor: pointer; flex: 1; height: 32px; font-size: 14px; color: #acacb3 }
+.typeSwitch input { position: absolute; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.typeSwitch label:has(input:focus-visible) { outline: 2px solid var(--accent) }
+.amount { display: flex; align-items: center; font-size: 26px; gap: 8px; padding-block: 16px 12px; margin-bottom: 20px; border-bottom: 1px solid #ffffff18 }
+.amount:focus-within { border-color: var(--accent) }
+.amount input { font-size: 40px; letter-spacing: -.02em; font-weight: 500; height: 50px; background: transparent; border: none; outline: none; padding: 0; width: 100%; caret-color: var(--accent) }
+.amount input::placeholder { color: #969ba5 }
+.error:not(:empty) { font-size: 13px; color: #ff9688; margin-top: 14px }
+input[type=file] { padding: 0 10px 0 0; max-width: 100%; line-height: 36px }
+input::file-selector-button {
+  background: #383b40; border: none; color: var(--text); padding: 0 14px;
+  height: 100%; margin-right: 12px; cursor: pointer; font: inherit;
+}
+.error { white-space: pre-line; overflow-wrap: anywhere; max-height: 180px; overflow: auto }
+.modalActions > .textLink:first-child { margin-right: auto; color: var(--accent) }
+dialog:has(.statementPicker, #statementTotals) { width: min(512px,94vw) }
+.statementPicker { position: relative; display: grid; justify-items: center; gap: 7px; padding: 24px 10px; border-radius: 13px; background: var(--panel) }
+.statementPicker span { display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 16px }
+.statementPicker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.statementPicker:focus-within, .statementPicker:hover { box-shadow: inset 0 0 0 1px var(--accent) }
+.statementPicker small, .statementHint, .fileTypes, .statementHistory small, .statementHead small, #statementTotals small { color: var(--muted); font-size: 12px }
+.statementHint, .fileTypes, .statementHead small { display: block; margin-top: 8px }
+.statementHistory { max-height: 32vh; overflow: auto; margin-top: 18px }
+.statementHistory h3 { font-weight: 500; font-size: 14px; margin: 0 0 5px }
+.statementHistory button, .statementHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.statementHistory button { width: 100%; text-align: left; padding: 10px 6px; border-top: 1px solid var(--border) }
+.statementHistory button:hover { background: var(--hover) }
+.statementHistory small:first-child { margin-left: 8px }
+.statementHistory small:last-child { display: block; margin-top: 3px }
+.statementHead small { margin-top: 2px }
+.statementHead select { font-size: 13px; height: 32px }
+#statementTotals { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 15px }
+#statementTotals div { flex: 1 1 160px; min-width: 0; padding: 16px; border-radius: 13px; background: var(--panel) }
+#statementTotals span { display: flex; align-items: baseline; justify-content: space-between }
+#statementTotals strong { display: block; font-weight: 500; font-size: 24px; letter-spacing: -.02em; margin-top: 8px; overflow-wrap: anywhere }
+#statementTotals div:first-child strong { color: #8ad7b3 }
+#statementTotals div:nth-child(2) strong { color: var(--accent) }
+#statementTotals>small { width: 100% }
+#statementDays { max-height: 32vh; overflow: auto; font-size: 13px; font-variant-numeric: tabular-nums; scrollbar-gutter: stable }
+.statementDay, .statementDetail { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: baseline; gap: 8px; padding: 9px 10px; text-align: right; overflow-wrap: anywhere }
+.statementDay span:first-child, .statementDetail span:nth-child(2) { text-align: left }
+.dayHeader { position: sticky; top: 0; background: #1b1d21; color: var(--muted); font-size: 12px }
+summary.statementDay, button.statementDay { width: 100%; cursor: pointer; border-radius: 8px }
+.statementDay:is(summary,button):hover, details[open] .statementDay { background: var(--hover) }
+.statementDay:is(summary,button) span:first-child::before { content: '›'; display: inline-block; margin-right: 8px; color: var(--muted) }
+details[open] .statementDay span:first-child::before { transform: rotate(90deg) }
+.statementDetail { grid-template-columns: 48px 1fr auto; font-size: 12px; color: var(--muted); padding-block: 6px }
+.statementErrors { margin-top: 10px }
+#postDetails small { color: var(--muted); margin-left: 4px }
+.statementErrors { font-size: 13px; color: #ffb393 }
+.statementErrors summary { cursor: pointer }
+.statementErrors div { max-height: 110px; overflow: auto; white-space: pre-line }
+form:has(#statementTotals) .modalActions { flex-wrap: wrap; gap: 6px; margin-top: 18px }
+#postDetails:not(:hover) { color: var(--muted) }
+.backupActions { display: flex; gap: 10px; margin: 18px 0; flex-wrap: wrap }
+.dateFields { margin-top: 16px }
+dialog:has(#preview) { width: min(850px,95vw) }
+form:has(#preview) { padding: 20px 26px; --line: #ffffff12 }
+form:has(#preview) .modalHead { margin-bottom: 3px }
+.billInfo { font-size: 13px; display: flex; gap: 14px; color: var(--muted); margin-bottom: 14px; white-space: nowrap }
+.billInfo span { overflow: hidden; text-overflow: ellipsis }
+.pdfCheck { white-space: normal; color: var(--text); margin-top: -6px }
+.importFields { grid-template-columns: repeat(3,minmax(0,1fr)) }
+.importFields label { gap: 5px }
+.importFields :is(select,input) { height: 35px; font-size: 13px }
+#quickReview:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(285px,100%),1fr)); gap: 7px 12px; margin-top: 12px }
+.quickGroup { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 6px 5px 12px; background: #ffffff08; border-radius: 10px }
+.quickGroup button { font-size: 13px; gap: 6px }
+.quickGroup :is(b,svg), .quickGroup button:is(:hover,[aria-pressed=true]) { color: var(--accent); font-weight: 500 }
+.quickGroup select { height: 30px; font-size: 13px; padding: 0 5px }
+#quickReview small { grid-column: 1/-1; font-size: 12px; color: var(--muted) }
+#quickReview small button { color: var(--accent); margin-right: 12px; font-size: inherit }
+#quickReview button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 3px }
+#quickReview:not(:empty) + #preview .previewTools { margin-top: 8px }
+#quickReview:not(:empty) + #preview .previewRows { max-height: clamp(116px,calc(31vh - 64px),300px) }
+.previewTools, .previewHead, .counts, .previewHead label, .reviewConfirm, #previewSummary>div { display: flex; align-items: center }
+.previewTools { margin: 18px 0 6px; gap: 12px; justify-content: space-between; flex-wrap: wrap }
+.previewTools input { width: 156px; height: 32px; background: #14161a; font-size: 13px }
+.counts { flex-wrap: wrap; gap: 4px }
+.counts button { padding: 6px 10px; font-size: 13px; color: #b9bec7; border-radius: 8px }
+.counts button[aria-pressed=true] { background: #ffffff12; color: var(--text) }
+.counts button:enabled:hover { color: var(--accent) }
+.previewHead { gap: 18px; height: 36px; font-size: 12px; padding-inline: 8px; color: #c5c8cf }
+.previewHead label, .reviewConfirm { gap: 8px; cursor: pointer }
+.previewHead small { font-size: 12px }
+.previewHead small.warning { color: #ffb393 }
+.previewHead div { margin-left: auto }
+#pageNumber { margin: 0 8px }
+#preview input[type=checkbox], .reviewConfirm input { padding: 0; width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer }
+.previewRows { max-height: clamp(148px,31vh,350px); overflow: auto; overscroll-behavior: contain; border-block: 1px solid var(--line); scrollbar-gutter: stable }
+.previewRow { display: grid; grid-template-columns: 15px 159px minmax(100px,1fr) max-content; align-items: center; gap: 13px; padding: 9px 8px; font-size: 14px }
+.previewRow+.previewRow { border-top: 1px solid var(--border) }
+.previewRow span { overflow-wrap: anywhere }
+.previewRow small { display: block; margin-top: 2px; font-size: 12px }
+.previewRow:has(input:enabled) { cursor: pointer }
+.previewRow:has(input:enabled):hover { background: var(--hover) }
+.previewRow:has(input:not(:checked)) { color: var(--muted); background: #0001 }
+.previewAmount { text-align: right }
+.issueList { grid-template-columns: 1fr auto; color: #ffb393; font-size: 13px; padding-left: 36px }
+#previewSummary { margin-top: 12px; font-size: 14px }
+#previewSummary>div { gap: 16px; flex-wrap: wrap }
+#previewSummary span { color: var(--muted); font-size: 13px }
+#previewSummary b { margin-left: 4px; color: var(--text); font-size: 16px }
+#previewSummary small:not(:empty) { display: block; margin-top: 4px; color: #e5b395; font-size: 12px }
+.previewExpect { margin-top: 8px; font-size: 13px; color: #b9bec7 }
+.previewExpect summary { cursor: pointer; width: fit-content }
+.previewExpect .importFields { margin-top: 8px }
+#previewWarning:not(:empty) { color: #ffad95; margin-top: 8px; font-size: 13px }
+form:has(#preview) .modalActions { margin-top: 15px; flex-wrap: wrap; gap: 8px }
+.reviewConfirm { font-size: 13px; margin-right: 12px }
+.reviewConfirm:has(input:disabled) { color: var(--muted); cursor: default }
+@media (max-width: 800px) {
+  .previewTools { gap: 6px }
+  .previewTools input { width: 100% }
+  .counts button { padding: 5px 7px }
+  .previewHead { height: auto; min-height: 36px; gap: 6px 14px; flex-wrap: wrap }
+  .previewHead small:not(.warning) { display: none }
+  .previewRow { gap: 8px; font-size: 13px }
+}
+@media (max-width: 600px) {
+  form:has(#preview) { padding: 16px }
+  .importFields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .billInfo { flex-wrap: wrap; gap: 4px 12px }
+  .previewRow:not(.issueList) { grid-template-columns: 15px 1fr auto }
+  .previewRow span:first-of-type:not(:only-of-type) { grid-column: 2 / -1; font-size: 12px; color: var(--muted) }
+  .previewRow span:first-of-type small { display: inline; margin-left: 6px }
+  .previewRow span:nth-of-type(2) { grid-column: 2 }
+  #previewSummary>div { gap: 4px 14px }
+  .reviewConfirm { order: -1; flex-basis: 100%; margin-bottom: 8px }
+}
+@media (max-width:470px) {
+  form { padding: 19px 16px }
+  .fields { gap: 12px 8px }
+  .fields input, .fields select { font-size: 13px }
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>记账助手 · 本地账本</title>
+  <link rel="icon" href="book.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="chart.css">
+  <link rel="stylesheet" href="dialogs.css">
+  <script defer src="ledger.js"></script>
+  <script defer src="balances.js"></script>
+  <script defer src="book.js"></script>
+  <script defer src="pdf-reader.js"></script>
+  <script defer src="bill-parser.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="chart.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="dialogs.js"></script>
+  <script defer src="accounts.js"></script>
+  <script defer src="files.js"></script>
+  <script defer src="preview.js"></script>
+</head>
+<body>
+  <aside id="sidebar" aria-label="账本导航"></aside>
+  <button id="shade" data-action="menu" aria-label="关闭导航" hidden></button>
+  <main>
+    <header id="toolbar"></header>
+    <div id="page"></div>
+  </main>
+  <dialog id="modal" aria-labelledby="modalTitle"></dialog>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <noscript>请用开启 JavaScript 的浏览器打开记账助手。</noscript>
+</body>
+</html>

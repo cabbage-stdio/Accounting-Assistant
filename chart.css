@@ -1,0 +1,149 @@
+.spend-chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--slots), minmax(0, 1fr));
+  grid-template-rows: 100%;
+  height: 100%;
+  margin-inline: clamp(0px, var(--edge) - 50% / var(--slots), var(--edge));
+  font-variant-numeric: tabular-nums;
+}
+
+.spend-grid, .spend-plot {
+  position: absolute;
+  inset: 28px 0 32px;
+  pointer-events: none;
+}
+.spend-grid {
+  background: linear-gradient(transparent calc(100% - 1px), #ffffff0c 0) 0 100% / 100% 33.3333%;
+  box-shadow: inset 0 -1px #ffffff0d;
+}
+.spend-grid svg { width: 100%; height: 100%; overflow: visible; }
+.spend-chart.zero .spend-grid { background: none; }
+.zero-label {
+  position: absolute;
+  inset: 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.zero-label svg { color: #858a94; }
+
+button.spend-slot {
+  container: spend / inline-size;
+  position: relative;
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+.spend-slot:is(:hover,:focus-visible) { color: var(--text); z-index: 2; }
+.spend-slot[aria-pressed=true] { color: var(--accent); }
+.spend-slot:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 6px; }
+.spend-plot > span, .spend-date {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.spend-date { bottom: 4px; font-size: 12px; }
+.spend-value { bottom: calc(var(--level) + 6px); font-size: 13px; color: #c8cbd2; }
+.spend-slot[aria-pressed=true] .spend-value { font-weight: 600; color: var(--accent); }
+.spend-marker {
+  bottom: -2px;
+  width: min(5px, 65%); aspect-ratio: 1;
+  border-radius: 50%;
+  background: #494d54;
+}
+.spend-slot[aria-pressed=true] .spend-marker { bottom: -3px; width: 7px; background: var(--accent); }
+.spend-bar {
+  bottom: 0;
+  width: min(var(--column), 28px);
+  height: var(--level);
+  background: #666b74;
+  border-radius: 5px 5px 0 0;
+  transform-origin: bottom;
+  transition: filter .16s;
+}
+.spend-slot[aria-pressed=true] .spend-bar { background: var(--accent); }
+.spend-slot:is(:hover,:focus-visible) .spend-bar { filter: brightness(1.19); }
+.spend-chart[data-mode=line] .spend-slot:is(:hover,:focus-visible) .spend-plot::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: var(--level);
+  border-left: 1px dashed #ffffff38;
+  transform-origin: bottom;
+  animation: spend-guide .14s var(--ease-out);
+}
+.spend-plot > .spend-dot {
+  bottom: var(--level);
+  width: 10px; height: 10px;
+  translate: -50% 50%;
+  border: 2px solid #18181a;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transform: scale(.65);
+  transition: opacity .12s, transform .16s var(--ease-out);
+}
+.spend-slot:is([aria-pressed=true],:only-of-type,:hover,:focus-visible) .spend-dot { opacity: 1; transform: none; }
+.spend-plot > .spend-tip {
+  --offset: calc(50% + min(var(--column) / 2, 14px) + 9px);
+  left: var(--offset);
+  translate: none;
+  top: clamp(0px, 100% - var(--level) - 26px, 100% - 60px);
+  width: max-content;
+  max-width: calc(50cqw * var(--slots) - 36px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 9px 12px;
+  color: var(--muted);
+  border: 1px solid #ffffff17;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px #0003;
+  text-align: left;
+  font-size: 12px;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity .12s, transform .16s var(--ease-out);
+}
+.spend-tip strong { display: block; margin-top: 3px; color: var(--text); font-size: 15px; font-weight: 500; }
+.spend-plot > .spend-before { left: auto; right: var(--offset); }
+.spend-slot:is(:hover,:focus-visible) .spend-tip { opacity: 1; transform: none; }
+
+/* 随列宽减少刻度数量，保留选中日期。 */
+@container spend (width < 90px) { .spend-value { font-size: 12px; } }
+@container spend (width < 58px) { [aria-pressed=false] .spend-value { display: none; } }
+@container spend (width < 41px) { .spend-date[data-step="1"] { display: none; } }
+@container spend (width < 21px) { .spend-date[data-step="2"] { display: none; } }
+@container spend (width < 11px) { .spend-date[data-step="4"] { display: none; } }
+@container spend (width < 6px) { .spend-date[data-step="8"] { display: none; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .spend-enter .spend-bar { animation: spend-rise .24s var(--ease-out) var(--delay) backwards; }
+  .spend-enter .spend-value { animation: spend-fade .16s ease-out calc(var(--delay) + 90ms) backwards; }
+  .spend-enter .spend-grid svg { animation: spend-draw .34s var(--ease-out); }
+  .spend-enter .spend-slot[aria-pressed=true] .spend-dot {
+    animation: spend-fade .12s ease-out calc(2 * var(--delay)) backwards;
+  }
+}
+/* 整体揭开曲线和填充，非等比缩放时仍保持描边宽度与峰谷位置。 */
+@keyframes spend-draw {
+  from { clip-path: inset(-4px 100% -4px -4px); opacity: .3; }
+  to { clip-path: inset(-4px); opacity: 1; }
+}
+@keyframes spend-guide { from { transform: scaleY(.6); opacity: 0; } }
+@keyframes spend-rise { from { transform: scaleY(.1); opacity: 0; } }
+@keyframes spend-fade { from { opacity: 0; } }
