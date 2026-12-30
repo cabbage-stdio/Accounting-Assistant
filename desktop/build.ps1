@@ -22,12 +22,15 @@ $resources = @("/resource:$page,index.html")
 $html = Get-Content -LiteralPath $page -Raw -Encoding UTF8
 foreach ($link in [regex]::Matches($html, '<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"')) {
     $name = $link.Groups[1].Value
-    if ($name -notmatch '^[A-Za-z0-9._-]+\.(?:js|css|svg)$') { throw "Unexpected asset: $name" }
+    # HTML uses forward slashes. Keep the same logical path in the embedded resources.
+    if ($name -cnotmatch '\A(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:js|css|svg)\z') {
+        throw "Unexpected asset: $name"
+    }
     $asset = (Get-Item -LiteralPath (Join-Path $root $name)).FullName
     $resources += "/resource:$asset,$name"
-    if ($name -eq 'pdf-reader.js') {
+    if ($name -eq 'src/import/pdf-reader.js') {
         # The PDF engine is loaded on demand, so it has no script tag in index.html.
-        foreach ($extra in @('pdf-engine.js','pdfjs-LICENSE.txt')) {
+        foreach ($extra in @('vendor/pdfjs/pdf-engine.js','vendor/pdfjs/pdfjs-LICENSE.txt')) {
             $file = (Get-Item -LiteralPath (Join-Path $root $extra)).FullName
             $resources += "/resource:$file,$extra"
         }

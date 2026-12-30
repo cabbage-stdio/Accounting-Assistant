@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -11,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("记账助手")]
 [assembly: AssemblyProduct("记账助手")]
 [assembly: AssemblyDescription("打开本机记账助手")]
-[assembly: AssemblyVersion("1.8.1.0")]
+[assembly: AssemblyVersion("1.8.2.0")]
 
 internal static class Launcher
 {
@@ -53,7 +54,11 @@ internal static class Launcher
         Directory.CreateDirectory(folder);
         foreach (string name in exe.GetManifestResourceNames())
         {
+            // 只允许相对资源路径。目录段不能包含点、盘符或反斜杠。
+            if (!Regex.IsMatch(name, @"\A(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+\z"))
+                throw new InvalidDataException("程序资源路径无效。");
             string path = Path.Combine(folder, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             byte[] bytes;
             using (var source = exe.GetManifestResourceStream(name))
             using (var buffer = new MemoryStream())

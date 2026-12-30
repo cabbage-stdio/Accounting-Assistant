@@ -1,4 +1,4 @@
-const { shift } = require('../ledger.js')
+const { shift } = require('../src/domain/ledger.js')
 
 // 固定演示日期即可复现同一份虚构账本。支付渠道和实际账户分别保存。
 function demoEntries(anchor) {

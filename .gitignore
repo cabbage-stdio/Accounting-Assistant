@@ -1,2 +1,6 @@
 /output/
 /node_modules/
+/Data/
+/ledger.json
+/记账助手-*.json
+/收支明细-*.csv
