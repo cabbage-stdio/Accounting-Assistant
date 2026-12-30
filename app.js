@@ -4,8 +4,8 @@ const $ = selector => document.querySelector(selector)
 const { today, shift, inPeriod, summary, yuan, series } = Ledger
 const page = $('#page')
 const modal = $('#modal')
-const storageKey = 'accounting-assistant:preview:1'
-const graphKey = storageKey + ':graph'
+const repository = BookStore.create(window)
+const graphKey = BookStore.key + ':graph'
 const pages = {
   daily: ['calendar','每日账本'], all: ['list','全部流水'], stats: ['stats','收支统计'],
   accounts: ['wallet','我的账户'], review: ['check','待核对']
@@ -38,10 +38,7 @@ function notify(message) {
   noticeTimeout = setTimeout(() => notice.classList.remove('visible'), 3000)
 }
 
-const desktop = !!window.chrome?.webview
-const changeKey = desktop ? storageKey+':updated' : storageKey
-let store
-let diskJson
+const {desktop,changeKey} = repository
 let writable = !!navigator.locks
 let book = Book.create()
 let graph = 'bar'
@@ -50,37 +47,12 @@ function storageUnavailable() {
   document.title = '记账助手 · 只读'
   notify('无法安全读写账本，原数据未覆盖。请在设置中检查备份。')
 }
-function readBook() {
-  if (desktop) {
-    store = window.chrome.webview.hostObjects.sync.ledgerStore
-    diskJson = store.Read()
-    if (diskJson) return Book.validate(JSON.parse(diskJson))
-    if (store.ReadPrevious()) throw Error('账本文件缺失，请从历史版本恢复')
-  }
-  const json = localStorage.getItem(storageKey)
-  if (json===null) return Book.create()
-  return Book.validate(JSON.parse(json),true)
-}
-function writeBook(next) {
-  const json = JSON.stringify(Book.validate(next))
-  if (!desktop) return localStorage.setItem(storageKey,json)
-  if (!store.Write(diskJson,json)) throw Error('账本写入失败')
-  diskJson = json
-  // 文件已原子保存。通知失败不能让用户再次提交同一笔。
-  try { localStorage.setItem(changeKey,crypto.randomUUID()) } catch {}
-}
 function loadBook() {
   try {
-    book = readBook()
+    const current = repository.read()
+    book = current.book
     if (!writable) return storageUnavailable()
-    const legacy = localStorage.getItem(storageKey)
-    if (legacy && (desktop ? !diskJson : !JSON.parse(legacy).version)) {
-      // 桌面首次升级只复制旧手记和偏好，原试用数据留在原处。
-      navigator.locks.request(storageKey,()=>{
-        if (localStorage.getItem(storageKey)!==legacy || (desktop && store.Read())) return
-        writeBook(Book.validate(JSON.parse(legacy),true))
-      }).catch(storageUnavailable)
-    }
+    if (current.legacy) repository.migrate(current.legacy).catch(storageUnavailable)
     graph = (localStorage.getItem(graphKey) || book.graph)==='line'?'line':'bar'
   } catch {
     storageUnavailable()
@@ -330,6 +302,28 @@ function details(rows,stats) {
     </div>`:''}
     ${shown.length?(stats?shown.slice(0,8):shown).map(r=>rowHTML(r,stats)).join(''):noRows}</section>`
 }
+function spendingPanel() {
+  const {previous,days,averageFen,previousFen,changeFen,ranking,largest} = Ledger.spendingAnalysis(book.entries,...bounds(),range)
+  const difference = fen => (fen>0?'+':'')+price(fen)
+  const percent = previousFen ? (changeFen/previousFen).toLocaleString('zh-CN',{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1}) : '上期无支出'
+  const rows = ranking.map(({name,currentFen,previousFen},i)=>`<tr>
+    <th scope="row">${currentFen?i+1+'. ':''}${safe(name)}</th>
+    <td>${price(previousFen)}</td><td>${price(currentFen)}</td><td>${difference(currentFen-previousFen)}</td>
+  </tr>`).join('')
+  const top = largest.map(r=>`<button data-action="edit" data-value="${safe(r.id)}">
+    <time>${r.date}</time><span>${reviewNote(r)}</span><b>${price(r.fen)}</b>
+  </button>`).join('')
+  return `<details class="analysis" ${$('.analysis')?.open?'open':''}>
+    <summary><strong>消费分析</strong><span>日均消费 <b>${price(averageFen)}</b></span>
+      <span>支出${range==='year'?'同比':'环比'} <b>${percent}</b></span>${icon('down',16)}</summary>
+    <small>本期共 ${days} 天，含无消费日。上期为 ${rangeText(...previous)}，支出 ${price(previousFen)}，本期变化 ${difference(changeFen)}。</small>
+    <div class="analysisGrid">
+      <section><h2>消费排行与分类趋势</h2>
+        ${rows?`<table><thead><tr><th>分类</th><th>上期</th><th>本期</th><th>增减</th></tr></thead><tbody>${rows}</tbody></table>`:'<small>两期均无支出</small>'}</section>
+      <section><h2>大额支出 <small>本期单笔前 5</small></h2>${top||'<small>本期无支出</small>'}</section>
+    </div>
+  </details>`
+}
 function home(stats) {
   const previousPlot = $('#plot')
   const restoreKeyboard = document.activeElement.matches('.spend-slot:focus-visible')
@@ -347,6 +341,7 @@ function home(stats) {
     ${metric(prefix+'结余',incomeFen-expenseFen,'both')}
   </section>
   ${trends(stats,period)}
+  ${stats?spendingPanel():''}
   <div class="lower ${stats?'stats':''}">${categoryList(rows,stats)}${details(rows,stats)}</div>`
   $('#plot').dataset.interval = interval
   plot(previousPlot?.dataset.interval !== interval)
@@ -391,11 +386,15 @@ function historyRows() {
   })
   const totals = summary(rows)
   const csv = rows.length?'<button class="textLink" id="exportRows">导出明细</button>':''
-  $('#historyRows').innerHTML = `<div class="resultCount">共 ${rows.length} 笔 <span>支出 ${price(totals.expenseFen)}</span><span>收入 ${price(totals.incomeFen)}</span>${csv}</div>
+  const batch = rows.some(expense)?'<button class="textLink" id="recategorize">批量改分类</button>':''
+  const rules = book.categoryRules.length?'<button class="textLink" id="categoryRules">分类记忆</button>':''
+  $('#historyRows').innerHTML = `<div class="resultCount">共 ${rows.length} 笔 <span>支出 ${price(totals.expenseFen)}</span><span>收入 ${price(totals.incomeFen)}</span>${csv}${batch}${rules}</div>
     ${rows.length ? rows.slice(0,limit).map(r=>`<div class="historyLine">${rowHTML(r,true)}
       ${button('deleteEntry','删除这笔流水','trash',r.id,16)}</div>`).join(''):empty('没有匹配的流水')}
     ${rows.length>limit?'<button class="secondary more" data-action="more">显示更多</button>':''}`
   if (csv) $('#exportRows').onclick = ()=>exportRows(rows)
+  if (batch) $('#recategorize').onclick = ()=>recategorizeDialog(rows.filter(expense))
+  if (rules) $('#categoryRules').onclick = categoryRulesDialog
 }
 
 // 切页与换区间会重建按钮。用新布局中的相对位置移动底色，文字和点击区域始终就位。
@@ -484,6 +483,7 @@ const actions = {
   edit:id=>entryDialog({row:book.entries.find(r=>r.id===id)}),
   deleteEntry:id=>deleteEntry(book.entries.find(r=>r.id===id)),
   editCheck:id=>editCheck(id),
+  difference:id=>differenceDialog(id),
   editTransfer:id=>editTransfer(id),
   check:id=>entryDialog({pending:book.pending.find(r=>r.id===id)}),
   batchReview:key=>batchReviewDialog(key),

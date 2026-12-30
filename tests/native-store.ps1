@@ -145,8 +145,7 @@ const content = type==='json' ? '{"note":"虚构午餐","fen":1500}' : '\uFEFF�
 setTimeout(()=>download('probe-file.' + type,content,type==='json'?'application/json':'text/csv;charset=utf-8'),300)
 '@
     $frontend = Get-Content -LiteralPath (Join-Path $project 'files.js') -Raw -Encoding UTF8
-    # The isolated export page loads files.js without app.js, which normally defines storageKey.
-    Build-TestPage ("'use strict'; const storageKey = 'fixture';" + [Environment]::NewLine + $frontend + [Environment]::NewLine + $exportScript)
+    Build-TestPage ($frontend + [Environment]::NewLine + $exportScript)
     Test-LedgerPage 'json' '导出账本备份' '{"note":"虚构午餐","fen":1500}'
     Test-LedgerPage 'csv' '导出流水明细' ("$([char]0xFEFF)备注,金额`r`n虚构午餐,15.00`r`n")
 } finally {

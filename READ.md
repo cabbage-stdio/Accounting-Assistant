@@ -6,7 +6,11 @@
 
 ## 从桌面开始
 
-本机双击桌面上的 **记账助手.exe**。这是 Windows x64 本地版 1.7，使用系统 WebView2 运行时。页面、图标和桌面组件都在 EXE 内，可单独移动程序。默认居中打开 1100 × 760 的窗口，小屏幕自动缩小，无需联网登录或启动服务。
+双击 **记账助手.exe**。这是 Windows x64 本地版 1.8.1，使用系统 WebView2 运行时。页面、图标和桌面组件都在 EXE 内，可单独移动程序。默认居中打开 1100 × 760 的窗口，小屏幕自动缩小，无需联网登录或启动服务。
+
+**升级前请先在旧版导出 JSON 备份，再关闭旧窗口。** 1.8 可打开版本 1 的正式账本，首次保存改动时才把账本写成版本 2。新版导出的备份也使用版本 2。1.7 及更早程序无法读取新格式，切勿用旧程序恢复旧备份覆盖新版账本。
+
+1.8.1 沿用 1.8 的账本格式。若打开核对表单后，其他窗口又补记了一笔相似的收支或互转，请关闭表单重新核对。确认是同一笔就关联，是独立消费再入账。若提示「账本已保存，界面刷新失败」，请重新打开查看，避免重复提交。
 
 ### 导入每日账本，存款不变
 
@@ -33,6 +37,20 @@
 6. **定期核对。** 「我的账户」里可分别查看账单截止日、末笔交易和余额核对时间。再次输入实际余额后，余额以新时点为准，差额列入待核对，补记核对前的遗漏会重算差额。点核对日期可查看并撤销错误核对。精度到分钟，导入的同分钟交易默认已含在余额中，核对后同分钟新手记另计。
 
 同名下两个账户互转时，在「我的账户」选「账户互转」，或从待核对流水点「互转」。确认到账后只记一次，另一侧选「关联互转」。无手续费本金不会增加收入和消费。撤销时两侧一起更新。
+
+### 核对、分类和消费分析
+
+- 「待核对」可按起止日期、精确金额和原因关键词筛选。余额差额按本次核对日期和差额绝对值匹配。点「差额明细」可查看上次核对以来的收入、支出、转入、转出、预计余额和实际余额。分组核对只处理当前显示的候选，点「显示更多」可扩大范围。
+- 当两份银行卡表格都未能确认所属账户，跨文件同号交易先待核对。同一张卡跨渠道、同方向同额且跨日相隔不超过 5 分钟的交易也会提示。银行卡文件缺少账户时仍会提示疑似重合。只有选择「关联已有」并确认才会关联。标为「处理中」「未完成」的交易不计入原件收支和每日导入，逐笔导入时留待核对。旧汇总和已导入的历史流水不会自动改写。
+- 在「全部流水」选中实际账户后补记，默认沿用该账户。导出的 CSV 用「记账方式」区分仅统计与计入余额的收支。
+- 编辑、补记或核对支出时，勾选「记住此分类」后，新导入的同备注支出会沿用它，账单明确给出的可用分类优先。「全部流水 → 分类记忆」可取消记忆。「批量改分类」覆盖筛选结果中的全部支出，含未展开的记录，确认前会列出笔数、金额和原分类。
+- 「收支统计 → 消费分析」显示含零消费日的日均支出、与上期相比的变化、分类排行和增减。大额支出列本期单笔前 5。周、30 天和自定义范围对比紧邻的等长上期，本月和本年对比上月和上年同期。上期没有支出时不计算百分比。
+
+### 撤销一批导入
+
+打开「设置 → 导入记录」，选中批次后核对明细、收支、待核对笔数及存款变化，再勾选确认。只移除本批流水和该批查重凭据，保留独立保存的原件汇总，允许重新选择原文件导入。明细入账的核对差额和截止日随之重算。桌面版可在下一次修改前通过「设置 → 上个版本」恢复。
+
+1.8 以前的批次缺少可核对的原始状态。旧批次、已修改或核对的批次，以及已与其他记录关联的批次均不支持整批撤销。请保留备份，逐笔检查。
 
 ## 导入前怎样核对
 
@@ -78,10 +96,13 @@
 
 ## 开发与验证
 
-- [index.html](index.html) 直接引用静态资源。`ledger.js` 处理金额和统计，`balances.js` 计算时点余额与差额，`bill-parser.js` 读取表格、校验中行 PDF，`pdf-reader.js` 在本地提取 PDF 文字和坐标，`book.js` 负责账本校验、导入选择和关联，`preview.js` 负责导入核对界面。其他界面在 `app.js`、`dialogs.js`、`accounts.js`、`files.js` 和 `chart.js`。桌面文件存储在 `desktop/LedgerStore.cs`。
+- [index.html](index.html) 直接引用静态资源。`ledger.js` 处理金额和统计，`balances.js` 计算时点余额与差额，`bill-parser.js` 读取表格、校验中行 PDF，`pdf-reader.js` 在本地提取 PDF 文字和坐标，`book.js` 负责账本校验、导入选择和关联，`preview.js` 负责导入核对界面。其他界面在 `app.js`、`dialogs.js`、`accounts.js`、`files.js` 和 `chart.js`。
+- [transactions.js](transactions.js) 负责单笔流水、关联、互转和余额核对的修改及冲突检查。[book-store.js](book-store.js) 负责浏览器与桌面账本的读取、加锁、写入、试用版升级和恢复。桌面文件由 [LedgerStore.cs](desktop/LedgerStore.cs) 原子替换。
 - 在根目录用 PowerShell 运行 `.\desktop\build.ps1`，生成 `output\记账助手.exe`。首次构建会下载并校验固定版本的 WebView2 SDK，缓存后可离线构建。修改页面也需要重新打包。脚本不会自动覆盖桌面程序。
-- Node.js 24 可直接运行 `node --test tests/ledger.test.cjs tests/balances.test.cjs tests/bill-parser.test.cjs tests/book.test.cjs tests/bank-pdf.test.cjs`。
-- 有 Playwright 和本机 Edge 时，依次执行 `node tests/browser.cjs`、`node --test tests/regression.test.cjs`、`node tests/acceptance.cjs`。`node tests/bill-parser-browser.cjs` 额外用 JSZip 生成测试文件。`node tests/pdf-reader-browser.cjs` 用 pdf-lib 验证离线 PDF 提取和错误处理。
+- Node.js 24 可直接运行 `node --test tests/ledger.test.cjs tests/balances.test.cjs tests/bill-parser.test.cjs tests/book.test.cjs tests/bank-pdf.test.cjs tests/categories.test.cjs tests/book-store.test.cjs tests/transactions.test.cjs`。
+- `node tests/save-benchmark.cjs` 以虚构账本比较单笔编辑时的内存处理耗时，并核对两种方式保存的 JSON 完全相同。结果不包含桌面通信、文件读写和页面渲染。
+- 有 Playwright 和本机 Edge 时，依次执行 `node tests/browser.cjs`、`node --test tests/regression.test.cjs tests/review.test.cjs tests/analysis.test.cjs tests/categories-ui.test.cjs`、`node tests/acceptance.cjs`。`node tests/bill-parser-browser.cjs` 额外用 JSZip 生成测试文件。`node tests/pdf-reader-browser.cjs` 用 pdf-lib 验证离线 PDF 提取和错误处理。
+- 本机保留有 1.6 程序时，可用 `.\tests\compatibility.ps1 -Launcher .\output\记账助手.exe` 核对当前程序的内嵌资源与旧账本兼容边界。默认从 `output\记账助手-1.6.0.exe` 读取旧程序资源，可用 `-Legacy` 指定本地副本。
 - 已内嵌 PDF.js 5.6.205，见 [Apache 2.0 许可](pdfjs-LICENSE.txt)。日常构建直接使用 `pdf-engine.js`。只有更新该组件时才需要对应版本的 `pdfjs-dist` 和 `node tests/pdf-reader-build.cjs`，随后复测离线解析和打包。
 - 构建后运行 `node tests/native-ledger.cjs` 验证打包程序与本机账本。`.\tests\native-store.ps1` 验证存储和另存为，`.\tests\window-start.ps1 -Launcher .\output\记账助手.exe` 验证首帧尺寸。测试均使用独立临时目录和虚构数据。自建桌面测试也要用独立目录设置 `ACCOUNTING_ASSISTANT_TEST_ROOT`，仅更换浏览器配置无法隔离本地文件。
 

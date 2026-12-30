@@ -14,8 +14,8 @@ function exportRows(rows) {
   // 即使备注以公式字符开头，表格软件也应按文本打开。
   const cell = value=>'"'+String(value).replace(/^(\s*[=+\-@＝＋－＠])/,"'$1").replaceAll('"','""')+'"'
   const lines = rows.map(r=>[r.date+' '+r.time,expense(r)?'支出':'收入',yuan(r.fen).replaceAll(',',''),
-    r.account,r.channel,r.category,r.note||''].map(cell).join(','))
-  download('收支明细-'+today()+'.csv','\uFEFF交易时间,收支,金额,实际账户,收付渠道,分类,备注\r\n'+lines.join('\r\n'),'text/csv;charset=utf-8')
+    r.account,r.channel,r.category,r.note||'',r.statsOnly?'仅统计':'计入余额'].map(cell).join(','))
+  download('收支明细-'+today()+'.csv','\uFEFF交易时间,收支,金额,实际账户,收付渠道,分类,备注,记账方式\r\n'+lines.join('\r\n'),'text/csv;charset=utf-8')
   notify('已发起导出，共 '+rows.length+' 笔。请妥善保管明细。')
 }
 function statementPeriod(s) {
@@ -63,10 +63,10 @@ function importDialog() {
   $('#template').onclick = ()=>download('账单模板.csv','\uFEFF交易时间,收支,金额,支付方式,分类,备注,交易单号\r\n','text/csv;charset=utf-8')
 }
 
-function storeStatement(report) {
-  const index = book.statements.findIndex(s=>s.hash===report.hash)
-  if (index<0) book.statements.unshift(report)
-  else if (!book.statements[index].days) book.statements[index] = report
+function storeStatement(draft,report) {
+  const index = draft.statements.findIndex(s=>s.hash===report.hash)
+  if (index<0) draft.statements.unshift(report)
+  else if (!draft.statements[index].days) draft.statements[index] = report
 }
 function statementDialog(report,parsed,filename) {
   const {hash,months,source,days} = report
@@ -91,9 +91,9 @@ function statementDialog(report,parsed,filename) {
     ${!parsed && days?`<small class="statementHint">${imported?'以上为原件金额。点击日期查看当天账本，包含手记和后续修改。':'汇总不含逐笔明细。要导入每日账本，请重新选择原文件。'}</small>`:''}`,
     canSave?(saved?'补全每日汇总':'保存汇总'):'完成',()=>{
       if (!canSave) return
-      return saveChange('已保存每日汇总，未导入流水',()=>{
-        if (JSON.stringify(book.statements.find(s=>s.hash===hash))!==JSON.stringify(saved)) return conflict
-        storeStatement(report)
+      return saveChange('已保存每日汇总，未导入流水',draft=>{
+        if (JSON.stringify(draft.statements.find(s=>s.hash===hash))!==JSON.stringify(saved)) return conflict
+        storeStatement(draft,report)
       })
     },actions)
   const form = modal.querySelector('form')
@@ -155,12 +155,23 @@ function statementDialog(report,parsed,filename) {
     back.onclick = e=>{e.stopPropagation();importDialog()}
     $('#removeStatement').onclick = ()=>dialog('删除这份汇总？',`<p>${source}　${statementPeriod(report)}</p>
       <p>仅删除这份收支汇总，原始文件、已有流水和账户余额都不变。</p>`,'确认删除',()=>
-      saveChange('汇总已删除',()=>{
-        const index = book.statements.findIndex(s=>s.hash===hash)
-        if (index<0 || JSON.stringify(book.statements[index])!==JSON.stringify(report)) return conflict
-        book.statements.splice(index,1)
+      saveChange('汇总已删除',draft=>{
+        const index = draft.statements.findIndex(s=>s.hash===hash)
+        if (index<0 || JSON.stringify(draft.statements[index])!==JSON.stringify(report)) return conflict
+        draft.statements.splice(index,1)
       }))
   }
+}
+async function saveImport(snapshot,plan,text,after,{report,reviewed}={}) {
+  const form = modal.querySelector('form')
+  const append = await Book.prepareImport(plan)
+  if (!form.isConnected || !modal.open) return
+  return saveChange(text,draft=>{
+    if (reviewed && !reviewed.checked) return '预览已变更，请重新选择文件核对。'
+    if (JSON.stringify(draft)!==snapshot) return '账本已变更，请重新预览后导入。'
+    if (report) storeStatement(draft,report)
+    return {book:append(draft)}
+  },after)
 }
 function directImportDialog(report,parsed,filename) {
   const snapshot = JSON.stringify(book)
@@ -178,13 +189,8 @@ function directImportDialog(report,parsed,filename) {
     ${hasNew?'<p>逐笔保留收支并保存原件汇总。存款余额不变。</p>':''}`,
     hasNew?'确认导入':'完成',()=>{
       if (!hasNew) return
-      return saveChange(`已导入 ${entries.length} 笔${pending.length?'，另有 '+pending.length+' 笔待核对':''}，存款不变`,()=>{
-        if (JSON.stringify(book)!==snapshot) return '账本已变更，请重新预览后导入。'
-        book.entries = entries.concat(book.entries)
-        book.pending = pending.concat(book.pending)
-        book.imports.push(batch)
-        storeStatement(report)
-      },()=>{
+      const text = `已导入 ${entries.length} 笔${pending.length?'，另有 '+pending.length+' 笔待核对':''}，存款不变`
+      return saveImport(snapshot,{entries,pending,batch},text,()=>{
         view = dates.length?'daily':'review'
         list = {}
         if (dates.length) {
@@ -193,14 +199,13 @@ function directImportDialog(report,parsed,filename) {
           ensureSelection()
         }
         scrollTo(0,0)
-      })
+      },{report})
     },'<button type="button" class="textLink" id="backToStatement">返回预览</button>')
   $('#backToStatement').onclick = ()=>statementDialog(report,parsed,filename)
 }
 function rowError(issue) {
   return (issue.line?'第 '+issue.line+' 行 · ':'')+issue.message
 }
-const beforeClearKey = storageKey+':before-clear'
 function clearBookDialog() {
   const snapshot = JSON.stringify(book)
   const counts = [
@@ -209,6 +214,7 @@ function clearBookDialog() {
     ['导入与查重记录',book.imports.length],['自建分类',book.extraCategories.length]
   ]
   if (book.statements.length) counts.push(['账单汇总',book.statements.length])
+  if (book.categoryRules.length) counts.push(['分类记忆',book.categoryRules.length])
   const recovery = desktop
     ? '清空前自动保存一个历史版本。要撤销，请在下次记账前到「设置 → 上个版本」恢复。'
     : '本标签页会临时保留一份副本，关闭前可在「设置 → 清空前的账本」恢复。'
@@ -219,14 +225,9 @@ function clearBookDialog() {
     <label class="confirmClear"><input type="checkbox" name="confirmClear" required>我确认清空所有账户的账本数据</label>`,
     '确认清空',values=>{
       if (!values.confirmClear) return '请先确认清空范围。'
-      return saveChange('账本已清空，可在设置中恢复',()=>{
-        if (JSON.stringify(book)!==snapshot) return '账本已变更，未清空。请关闭弹窗并重新核对。'
-        if (desktop && !diskJson) return '尚未完成本地保存，请重新打开后再试。'
-        if (!desktop) {
-          try { sessionStorage.setItem(beforeClearKey,snapshot) }
-          catch { return '无法保存清空前的副本，账本未清空。' }
-        }
-        book = Book.create()
+      return saveChange('账本已清空，可在设置中恢复',draft=>{
+        if (JSON.stringify(draft)!==snapshot) return '账本已变更，未清空。请关闭弹窗并重新核对。'
+        return {book:Book.create(),backup:snapshot}
       },()=>{
         view = 'daily'
         selected = anchor = today()
@@ -243,17 +244,63 @@ function clearBookDialog() {
   submit.disabled = true
   checkbox.onchange = ()=>{submit.disabled = !checkbox.checked}
 }
+function importHistoryDialog() {
+  const original = book
+  dialog('导入记录',`<p>按导入顺序从新到旧排列。选择一批查看撤销范围，已修改或关联的批次会保留。</p>
+    <section class="statementHistory">${book.imports.map((batch,i)=>
+      `<button type="button" data-batch="${i}"><span>第 ${i+1} 批 · ${batch.source}　${batch.links.length} 笔
+        <small>${batch.statsOnly?'仅统计':batch.account+' · 明细入账'}　${batch.undoHash?'查看影响':'旧版记录，无法安全撤销'}</small></span>
+        ${icon('arrowRight',16)}</button>`).reverse().join('')}</section>`,'完成',()=>{})
+  const form = modal.querySelector('form')
+  for (const button of form.querySelectorAll('[data-batch]')) {
+    button.onclick = async()=>{
+      const index = Number(button.dataset.batch)
+      const plan = await Book.undoImport(original,index)
+      if (!form.isConnected || !modal.open) return
+      if (!plan) {
+        form.querySelector('.error').textContent = '该批缺少原始凭据，或已有编辑、核对、删除或关联。未撤销任何记录。'
+        return
+      }
+      undoImportDialog(original,index,plan)
+    }
+  }
+}
+function undoImportDialog(original,index,{next,entries,pending}) {
+  const snapshot = JSON.stringify(original)
+  const batch = original.imports[index]
+  const dates = [...entries,...pending].map(r=>r.date).sort()
+  const {incomeFen,expenseFen} = summary(entries)
+  const changes = []
+  for (const name of new Set(entries.filter(r=>!r.statsOnly).map(r=>r.account))) {
+    const delta = Balances.forAccount(next,name).fen-Balances.forAccount(original,name).fen
+    if (delta) changes.push(name+' '+(delta>0?'+':'')+price(delta))
+  }
+  dialog('撤销第 '+(index+1)+' 批导入？',`<p>${batch.source}　${dates[0]} 至 ${dates.at(-1)}</p>
+    <div class="clearCounts"><span>移除收支 <b>${entries.length} 笔</b></span><span>待核对 <b>${pending.length} 笔</b></span>
+      <span>移除收入 <b>${price(incomeFen)}</b></span><span>移除支出 <b>${price(expenseFen)}</b></span></div>
+    <details><summary>查看本批明细</summary><div class="previewRows">${[...entries,...pending].map(r=>
+      `<div class="differenceRow"><span><small>${r.date} ${r.time} · ${reviewAccount(r)}${r.reason?' · 待核对':''}</small>
+        ${reviewNote(r)}</span><b>${expense(r)?'−':'+'}${price(r.fen)}</b></div>`).join('')}</div></details>
+    <p>${changes.length?'预计存款变化　'+changes.join('，'):'预计存款不变'}。${batch.statsOnly?'':'将重算核对差额和账单截止日。'}</p>
+    <p>只移除本批流水和查重凭据，保留原件汇总和其他批次。可重新导入原文件。${desktop?'也可在下次记账前恢复上个版本。':'建议先在设置中导出备份。'}</p>
+    <label class="confirmClear"><input type="checkbox" name="confirmUndo" required>已核对本批记录和金额</label>`,
+    '确认撤销',()=>saveChange('已撤销本批导入',draft=>{
+      if (JSON.stringify(draft)!==snapshot) return '账本已变更，请重新查看导入记录。'
+      return {book:next}
+    }))
+}
 function settingsDialog() {
   closeMenu()
-  const hasData = [book.entries,book.pending,book.checkpoints,book.transfers,book.imports,book.extraCategories,book.statements].some(items=>items.length)
+  const hasData = [book.entries,book.pending,book.checkpoints,book.transfers,book.imports,book.extraCategories,book.statements,book.categoryRules].some(items=>items.length)
   let previous = ''
   if (!desktop) {
-    try { previous = sessionStorage.getItem(beforeClearKey) } catch {}
+    try { previous = repository.previous() } catch {}
   }
   dialog('设置',`<p>${desktop?'本机自动保留最近 10 次修改前的版本。<br>目录　%LOCALAPPDATA%&#92;AccountingAssistant&#92;Data':'当前使用浏览器独立存储，与桌面版分开保存。'}${writable?'':' 无法读取或安全保存账本，已进入只读模式。'}</p>
     <div class="backupActions">
       <button type="button" class="secondary" id="backup" ${writable?'':'disabled'}>导出备份</button>
       <button type="button" class="secondary" id="restore">恢复备份</button>
+      ${book.imports.length?'<button type="button" class="secondary" id="importHistory">导入记录</button>':''}
       ${desktop||previous?`<button type="button" class="textLink" id="previous">${desktop?'上个版本':'清空前的账本'}</button>`:''}
     </div>
     <p>备份为未加密的 JSON 文件，包含流水和余额，请妥善保管。</p>
@@ -262,15 +309,16 @@ function settingsDialog() {
     '完成',({category})=>{
       const name = category.trim()
       if (!name) return
-      return saveChange('已添加分类',()=>{
-        if ([...allCategories(),'收入','未分类'].includes(name)||Object.hasOwn(Object.prototype,name)) return '请换一个分类名称'
-        book.extraCategories.push(name)
+      return saveChange('已添加分类',draft=>{
+        if ([...categories,...draft.extraCategories,'收入','未分类'].includes(name)||Object.hasOwn(Object.prototype,name)) return '请换一个分类名称'
+        draft.extraCategories.push(name)
       },()=>{expanded=true})
     },`<button type="button" class="danger" id="clearBook" ${writable && hasData?'':'disabled'}>清空账本</button>`)
   $('#clearBook').onclick = clearBookDialog
+  if ($('#importHistory')) $('#importHistory').onclick = importHistoryDialog
   $('#backup').onclick = ()=>{
     try {
-      const latest = readBook()
+      const latest = repository.read().book
       download(`记账助手-${today()}-${nowTime().replace(':','')}.json`,JSON.stringify(latest),'application/json')
       modal.close()
       notify(desktop?'已发起导出，请选择保存位置。':'已发起导出，请检查下载文件。')
@@ -291,7 +339,7 @@ function settingsDialog() {
   })
   if ($('#previous')) $('#previous').onclick = ()=>{
     try {
-      const json = desktop?store.ReadPrevious():previous
+      const json = desktop?repository.previous():previous
       if (!json) {
         modal.querySelector('.error').textContent = '暂无上一个版本。'
         return
@@ -304,27 +352,21 @@ function settingsDialog() {
 }
 function confirmRestore(json) {
   const replacement = Book.validate(JSON.parse(json))
-  const snapshot = desktop?store.Read():localStorage.getItem(storageKey)
+  const snapshot = repository.rawBook()
   dialog('确认替换本机账本？',`<p>备份包含 ${replacement.entries.length} 笔收支、${replacement.transfers.length} 笔互转、${replacement.checkpoints.length} 次余额核对和 ${replacement.pending.length} 笔待核对。</p>
     <p>备份含 ${replacement.statements.length} 份汇总。当前账本的流水、分类、余额、汇总及导入记录将被整体替换。${desktop?'原文件会保留在历史版本中。':'请先导出当前账本，恢复后无法直接撤销。'}</p>`,'确认恢复',async()=>{
     const form = modal.querySelector('form')
-    try {
-      return await navigator.locks.request(storageKey,()=>{
-        if (!form.isConnected || !modal.open) return
-        if (snapshot!==(desktop?store.Read():localStorage.getItem(storageKey))) return '账本已变更，请重新检查后再恢复。'
-        if (desktop) diskJson = snapshot
-        writeBook(replacement)
-        writable = true
-        document.title = '记账助手 · 本地账本'
-        book = replacement
-        selected = anchor = today()
-        month = monthOf(selected)
-        range = 'week'
-        go('daily')
-        notify('已恢复备份')
-      })
-    } catch {
-      return '无法安全恢复备份，请检查本机存储或关闭其他窗口后再试。'
-    }
+    const result = await repository.restore(replacement,snapshot,()=>form.isConnected && modal.open)
+    return finishSave(result,'已恢复备份',()=>{
+      writable = true
+      document.title = '记账助手 · 本地账本'
+      selected = anchor = today()
+      month = monthOf(selected)
+      range = 'week'
+      view = 'daily'
+      list = {}
+      ensureSelection()
+      scrollTo(0,0)
+    })
   })
 }

@@ -254,7 +254,7 @@
     if (!fen) fail('金额为空或为零')
     const status = get('status'), category = get('category'), product = get('product')
     // 在逐笔核对原因被退款、互转等覆盖前，区分明确的收支和补给核对表单的默认方向。
-    const skip = /失败|关闭|未支付|未付款|待支付|待付款|已取消|交易取消|已撤销/.test(status)?'failed':
+    const skip = /失败|关闭|未支付|未付款|待支付|待付款|已取消|交易取消|已撤销|处理中|未完成/.test(status)?'failed':
       /^(?:\/|中性(?:交易)?|不计(?:入)?收支|不计入收入和支出)$/.test(clean(direction))?'neutral':
       reason || unclear?'unknown':''
     const merchant = get('merchant'), memo = get('note')
@@ -266,11 +266,13 @@
     else if (status && !/^(?:交易成功|支付成功|已支付|已转账|已入账|已存入零钱|已收钱|已收款|对方已收钱|已到账|成功|正常|已完成|交易完成)$/.test(status)) reason = '交易状态待确认'
     let externalId = get('externalId')
     if (externalId === '/' || externalId === '-') externalId = ''
-    if (/^[\d.]+e[+-]?\d+$/i.test(externalId) || (numeric?.has(fields.externalId) && externalId.length > 15)) {
+    const uncertainId = /^[\d.]+e[+-]?\d+$/i.test(externalId) || (numeric?.has(fields.externalId) && externalId.length > 15)
+    if (uncertainId) {
       externalId = ''
       reason = '交易单号精度待确认'
     }
-    return {line,...dateTime,type,fen,externalId,method:get('method'),note,category,reason,...(skip?{summarySkip:skip}:{})}
+    return {line,...dateTime,type,fen,externalId,method:get('method'),note,category,reason,
+      ...(uncertainId?{uncertainId:true}:{}),...(skip?{summarySkip:skip}:{})}
   }
 
   const emptyTotals = ()=>({incomeFen:0,expenseFen:0,incomeCount:0,expenseCount:0,neutralCount:0,failedCount:0,unknownCount:0})

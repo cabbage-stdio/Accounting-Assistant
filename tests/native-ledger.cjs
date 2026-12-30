@@ -290,6 +290,23 @@ async function main() {
     await submit(page)
     assert.deepEqual(ledgerState(),original)
     console.log('PASS daily import, four individual entries, unchanged balances and idempotent relaunch')
+    assert.equal(JSON.parse(original.json).version,2)
+    await page.locator('footer .nav[data-action="settings"]').click()
+    await page.locator('#importHistory').click()
+    await page.locator('[data-batch]').first().click()
+    await page.locator('dialog [name=confirmUndo]').check()
+    await submit(page)
+    assert.deepEqual(await balances(page),before)
+    assert.equal(JSON.parse(ledgerState().json).entries.filter(row=>row.statsOnly).length,0)
+  })
+  await run(async page=>{
+    const restored = JSON.parse(ledgerState().json)
+    assert.equal(restored.entries.filter(row=>row.statsOnly).length,0)
+    assert.ok(restored.statements.some(s=>s.start==='2025-06-01'))
+    assert.deepEqual(await balances(page),before)
+    await openDaily(page)
+    assert.match(await page.locator('#modalTitle').innerText(),/导入每日账本/)
+    console.log('PASS v2 batch undo survives relaunch, original summary retained and re-import available')
   })
 }
 

@@ -358,3 +358,30 @@ form:has(.batchReview) .reviewConfirm { margin-right: auto }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, dialog::backdrop { transition-duration: 0s !important; animation: none !important }
 }
+
+.analysis { margin-top: 10px; padding-bottom: 4px; border-bottom: 1px solid var(--border) }
+.analysis summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 20px; cursor: pointer; padding: 10px 0; color: var(--muted) }
+.analysis summary:hover, .analysis summary strong { color: var(--text) }
+.analysis summary strong { font-size: 16px; font-weight: 600 }
+.analysis summary b { margin-left: 4px; color: var(--text) }
+.analysis summary svg { margin-left: auto }
+.analysis[open] summary svg { transform: rotate(180deg) }
+.analysisGrid { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 24px; margin: 18px 0 }
+.analysisGrid h2 { margin-bottom: 8px }
+.analysisGrid h2 small { margin-left: 4px; font-weight: 400 }
+.analysisGrid table { width: 100%; border-collapse: collapse; text-align: right; table-layout: fixed; overflow-wrap: anywhere }
+.analysisGrid th, .analysisGrid td { font-weight: 400; padding: 5px 2px }
+.analysisGrid th:first-child { text-align: left }
+.analysisGrid thead, .analysisGrid time { color: var(--muted); font-size: 13px }
+.analysisGrid button { display: flex; align-items: center; width: 100%; gap: 12px; min-height: 38px; border-radius: 6px; text-align: left }
+.analysisGrid button:hover { background: var(--hover) }
+.analysisGrid button > span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+@media (max-width: 800px) {
+  .analysisGrid { grid-template-columns: minmax(0,1fr); gap: 16px }
+}
+@media (max-width: 520px) {
+  .analysis summary { gap: 6px 14px; font-size: 13px }
+  .analysis summary strong { flex: 1 0 80% }
+  .analysis summary span { order: 1 }
+  .analysisGrid table { font-size: 13px }
+}

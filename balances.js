@@ -52,14 +52,16 @@
     return { id, from, to, date, time, fen, note };
   }
 
-  function forAccount(book, account) {
+  function forAccount(book, account, throughId) {
     // 同一分钟多次核对，按追加顺序处理。每笔流水只归到首个已包含它的核对区间。
     const points = (book.checkpoints || []).filter(p => p.account === account)
       .map(point => ({ point, at: stamp(point), counted: point.countedIds && new Set(point.countedIds), deltaFen: 0 }))
       .sort((a, b) => a.at.localeCompare(b.at));
     let last = null;
     let afterFen = 0;
-    function record(row, deltaFen) {
+    // 只在打开明细时收集该段，避免按日期再筛一次而漏掉同分钟的先后顺序。
+    const interval = throughId && { rows: [], incomeFen: 0, expenseFen: 0, inFen: 0, outFen: 0 };
+    function record(row, deltaFen, kind) {
       const at = stamp(row);
       if (!last || at >= stamp(last)) last = row;
       let lo = 0, hi = points.length;
@@ -71,15 +73,22 @@
       // 历史账单和没有先后信息的旧核对记录包含该分钟。新手记与转账按核对时已存在的编号判断。
       while (lo < points.length && points[lo].at === at && !row.source &&
              points[lo].counted && !points[lo].counted.has(row.id)) lo++;
-      if (lo < points.length) points[lo].deltaFen += deltaFen;
-      else afterFen += deltaFen;
+      if (lo === points.length) {
+        afterFen += deltaFen;
+        return;
+      }
+      points[lo].deltaFen += deltaFen;
+      if (interval && points[lo].point.id === throughId) {
+        interval.rows.push({ row, kind, deltaFen });
+        interval[kind + "Fen"] += row.fen;
+      }
     }
     for (const row of book.entries) {
-      if (!row.statsOnly && row.account === account) record(row, row.type === "income" ? row.fen : -row.fen);
+      if (!row.statsOnly && row.account === account) record(row, row.type === "income" ? row.fen : -row.fen, row.type);
     }
     for (const row of book.transfers || []) {
-      if (row.from === account) record(row, -row.fen);
-      if (row.to === account) record(row, row.fen);
+      if (row.from === account) record(row, -row.fen, "out");
+      if (row.to === account) record(row, row.fen, "in");
     }
 
     // 首次录入只建立起点。之后每段独立计算差额，历史补记可消除当段差额，不会再次改变当前余额。
@@ -87,12 +96,16 @@
     let checkpoint = null;
     for (const { point, deltaFen } of points) {
       if (checkpoint) {
-        const fen = point.fen - (checkpoint.fen + deltaFen);
+        const expectedFen = checkpoint.fen + deltaFen;
+        const fen = point.fen - expectedFen;
+        if (point.id === throughId) Object.assign(interval, { from: checkpoint, to: point, expectedFen });
         if (fen) differences.push({ id: point.id, date: point.date, time: point.time, fen });
       }
       checkpoint = point;
     }
-    return { fen: (checkpoint?.fen ?? 0) + afterFen, checkpoint, differences, last };
+    const result = { fen: (checkpoint?.fen ?? 0) + afterFen, checkpoint, differences, last };
+    if (interval?.from) result.interval = interval;
+    return result;
   }
 
   const api = { validate, checkpoint, transfer, forAccount };

@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { shift, parseFen, yuan, summary, inPeriod, series, removeLegacySamples, readBook } = require("../ledger.js");
+const { shift, parseFen, yuan, summary, inPeriod, spendingAnalysis, series, removeLegacySamples, readBook } = require("../ledger.js");
 const { demoEntries } = require("./fixtures.cjs");
 
 test("旧版清理只匹配内置编号，手记、未知来源和自定义选项不动", () => {
@@ -84,6 +84,44 @@ test("日期偏移跨年、闰日，62 天按日补零，超过 62 天按月截�
     { start: "2024-03-01", end: "2024-03-31", fen: 0 },
     { start: "2024-04-01", end: "2024-04-01", fen: 3200 }
   ]);
+});
+
+test("支出环比按相邻区间、上月或上年同期计算，整月和闰日不越界", () => {
+  const previous = (...args) => spendingAnalysis([], ...args).previous;
+  assert.deepEqual(previous("2026-01-01", "2026-01-07", "week"), ["2025-12-25", "2025-12-31"]);
+  assert.deepEqual(previous("2026-03-01", "2026-03-30", "days"), ["2026-01-30", "2026-02-28"]);
+  assert.deepEqual(previous("2026-03-01", "2026-03-30", "month"), ["2026-02-01", "2026-02-28"]);
+  assert.deepEqual(previous("2024-02-01", "2024-02-29", "month"), ["2024-01-01", "2024-01-31"]);
+  assert.deepEqual(previous("2026-01-01", "2026-01-15", "month"), ["2025-12-01", "2025-12-15"]);
+  assert.deepEqual(previous("2024-01-01", "2024-02-29", "year"), ["2023-01-01", "2023-02-28"]);
+  assert.deepEqual(previous("2025-01-01", "2025-03-01", "year"), ["2024-01-01", "2024-03-01"]);
+  assert.deepEqual(previous("2024-03-01", "2024-03-01", "custom"), ["2024-02-29", "2024-02-29"]);
+});
+
+test("日均含无消费日，分类排行保留上期独有分类，大额取单笔前五且不合并同额支出", () => {
+  const row = { date: "2026-07-02", type: "expense", category: "吃饭", fen: 1500 };
+  const entries = Object.freeze([
+    { ...row, date: "2026-06-28" }, { ...row, date: "2026-06-29", category: "交通" },
+    { ...row, date: "2026-06-30", category: "吃饭", fen: 1000 },
+    { ...row, date: "2026-07-01", statsOnly: true }, row,
+    { ...row, category: "constructor", fen: 2345 }, ...[1, 2, 3].map(fen => ({ ...row, fen })),
+    { ...row, date: "2026-07-03" }, { ...row, type: "income" }, { ...row, type: "transfer" }
+  ]);
+  const result = spendingAnalysis(entries, "2026-07-01", "2026-07-02", "custom");
+  assert.equal(result.days, 2);
+  assert.equal(result.averageFen, 2676);
+  assert.equal(result.previousFen, 2500);
+  assert.equal(result.changeFen, 2851);
+  assert.deepEqual(result.ranking, [
+    { name: "吃饭", currentFen: 3006, previousFen: 1000 },
+    { name: "constructor", currentFen: 2345, previousFen: 0 },
+    { name: "交通", currentFen: 0, previousFen: 1500 }
+  ]);
+  assert.deepEqual(result.largest.map(r => r.fen), [2345, 1500, 1500, 3, 2]);
+  const first = spendingAnalysis([row], "2026-07-01", "2026-07-03", "custom");
+  assert.equal(first.averageFen, 500);
+  assert.equal(first.previousFen, 0);
+  assert.equal(first.changeFen, 1500);
 });
 
 test("演示账本可复现，图表、分类及明细金额一致", () => {

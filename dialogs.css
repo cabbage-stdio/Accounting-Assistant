@@ -1,3 +1,5 @@
+.rememberRule { margin-top: 16px; overflow-wrap: anywhere }
+.rememberRule input { flex-shrink: 0 }
 dialog {
   background: #1b1d21; color: var(--text); padding: 0;
   position: fixed; inset: 0;
@@ -185,3 +187,14 @@ form:has(#preview) .modalActions { margin-top: 15px; flex-wrap: wrap; gap: 8px }
   .fields { gap: 12px 8px }
   .fields input, .fields select { font-size: 13px }
 }
+#reviewFilters { margin: 16px 0; color: var(--muted); font-size: 14px }
+#reviewFilters [name=amount] { width: 132px }
+#reviewFilters [name=reason] { flex: 1 1 144px }
+#reviewSummary { flex-wrap: wrap }
+dialog:has(.difference) { width: min(640px,94vw) }
+.difference { --line: var(--border) }
+.difference .equation { background: var(--panel); padding: 12px; border-radius: 10px; font-size: 14px; line-height: 2 }
+.differenceRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px; font-size: 14px }
+.differenceRow+.differenceRow { border-top: 1px solid var(--border) }
+.differenceRow span { overflow-wrap: anywhere }
+.differenceRow small { display: block; margin-bottom: 4px }

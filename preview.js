@@ -58,16 +58,11 @@ function previewDialog(parsed,hash,filename) {
       return '请先核对勾选的明细和收支金额。'
     }
     const text = `已入账 ${entries.length} 笔，待核对 ${pending.length} 笔，跳过重复 ${plan.skipped} 笔`
-    return saveChange(text,()=>{
-      if (!reviewed.checked || JSON.stringify(book)!==snapshot) return '预览已变更，请重新选择文件核对。'
-      book.entries = entries.concat(book.entries)
-      book.pending = pending.concat(book.pending)
-      book.imports.push(batch)
-    },()=>{
+    return saveImport(snapshot,{entries,pending,batch},text,()=>{
       view = pending.length?'review':'all'
       list = {limit:50}
       scrollTo(0,0)
-    })
+    },{reviewed})
   },`<button type="button" id="pickAgain" class="textLink">重新选文件</button>
     <label class="reviewConfirm"><input type="checkbox" name="reviewed">我已核对所选明细和金额</label>`)
   const form = modal.querySelector('form')
@@ -157,7 +152,7 @@ function previewDialog(parsed,hash,filename) {
         }
         const ids = new Set(moved.map(r=>r.id))
         const pending = initial.pending.filter(r=>!ids.has(r.id)).map(r=>held.has(r.id)?
-          {...r,account:held.get(r.id),reason:'可能与已有流水或互转重复，请单独核对'}:r)
+          {...r,account:held.get(r.id),accountIssue:undefined,reason:'可能与已有流水或互转重复，请单独核对'}:r)
         if (groups.length) {
           const separate = new Set(pending.filter(r=>held.has(r.id) || !groups.some(g=>groupIds.get(g.key).has(r.id))).map(r=>r.id))
           groupIds.set('separate',separate)
@@ -213,7 +208,7 @@ function previewRows(root,plan,omitted,originals,update,groupIds,state) {
     const location = original.page?`第 ${original.page} 页第 ${original.position} 笔`:`第 ${line} 行`
     return `<label class="previewRow" data-line="${line}">
       <input type="checkbox" aria-label="选择${location}" ${index===2?'disabled':omitted.has(r.line)?'':'checked'}>
-      <span>${r.date} ${original.dateOnly?'':r.time}<small>${location} · ${r.reason?.includes('确认实际账户')?'账户待定':r.account}</small></span>
+      <span>${r.date} ${original.dateOnly?'':r.time}<small>${location} · ${reviewAccount(r)}</small></span>
       <span>${reviewNote(r)}<small>${safe(r.category)}${r.reason?' · '+safe(r.reason):''}</small></span>
       <span class="previewAmount">${expense(r)?'−':'+'}${price(r.fen)}<small class="${index===1?'warning':''}">${label}</small></span>
     </label>`

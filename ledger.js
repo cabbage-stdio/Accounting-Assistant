@@ -50,6 +50,39 @@
     return { incomeFen, expenseFen, byCategory: Object.fromEntries(categories) };
   }
 
+  function spendingAnalysis(entries, start, end, range) {
+    const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
+    let previousStart = shift(start, -days);
+    let previousEnd = shift(start, -1);
+    if (range === "month") {
+      previousStart = previousEnd.slice(0, 7) + "-01";
+      // 整月对整月，未结束的月份最多比较到上月最后一天。
+      const through = shift(previousStart, days - 1);
+      if (!shift(end, 1).endsWith("-01") && through < previousEnd) previousEnd = through;
+    } else if (range === "year") {
+      previousStart = previousEnd.slice(0, 4) + "-01-01";
+      const sameDay = previousEnd.slice(0, 4) + end.slice(4);
+      // 2 月 29 日在上年不存在时，比较到 2 月 28 日。
+      previousEnd = shift(sameDay, 0) === sameDay ? sameDay : shift(sameDay, -1);
+    }
+
+    const rows = entries.filter(r => r.type === "expense" && r.date >= start && r.date <= end);
+    const current = summary(rows);
+    const prior = summary(entries.filter(r => r.date >= previousStart && r.date <= previousEnd));
+    const names = new Set([...Object.keys(current.byCategory), ...Object.keys(prior.byCategory)]);
+    const ranking = Array.from(names, name => ({
+      name,
+      currentFen: Object.hasOwn(current.byCategory, name) ? current.byCategory[name] : 0,
+      previousFen: Object.hasOwn(prior.byCategory, name) ? prior.byCategory[name] : 0
+    })).sort((a, b) => b.currentFen - a.currentFen || b.previousFen - a.previousFen);
+    return {
+      previous: [previousStart, previousEnd], days,
+      averageFen: Math.round(current.expenseFen / days),
+      previousFen: prior.expenseFen, changeFen: current.expenseFen - prior.expenseFen,
+      ranking, largest: rows.sort((a, b) => b.fen - a.fen).slice(0, 5)
+    };
+  }
+
   function series(entries, start, end) {
     if (start > end) return [];
     const monthly = shift(start, 62) <= end;
@@ -113,7 +146,7 @@
     return book;
   }
 
-  const api = { today, shift, parseFen, yuan, inPeriod, summary, series, removeLegacySamples, readBook };
+  const api = { today, shift, parseFen, yuan, inPeriod, summary, spendingAnalysis, series, removeLegacySamples, readBook };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else globalThis.Ledger = api;
 })();

@@ -65,6 +65,29 @@ test("A5 · 实际余额优先，晚到的午餐只修正所属核对区间，�
   assert.equal(summary(book.entries).byCategory.吃饭, 7000);
 });
 
+test("A5 · 差额明细只列相邻核对间真实变动，互转本金与收支分列", () => {
+  const book = empty();
+  confirm(book, bank, 10000, "2026-05-31");
+  const start = confirm(book, bank, 9000);
+  book.entries.push(entry("lunch", bank, 1500), { ...entry("pay", bank, 800), type: "income" },
+    { ...entry("statistics", bank, 500), statsOnly: true }, entry("other", card, 900));
+  book.pending.push(entry("pending", bank, 600));
+  book.transfers.push(transfer({ id: "out", from: bank, to: card, date, time, fen: 500 }),
+    transfer({ id: "in", from: wechat, to: bank, date, time, fen: 200 }));
+  const end = confirm(book, bank, 7900);
+  book.entries.push(entry("after", bank, 250), { ...entry("old", bank, 300), source: "银行卡" });
+  const state = forAccount(book, bank, end.id);
+  assert.equal(state.fen, 7650);
+  assert.deepEqual(state.differences.map(d => d.fen), [-700, -100]);
+  const { from, to, expectedFen, incomeFen, expenseFen, inFen, outFen, rows } = state.interval;
+  assert.deepEqual([from, to, expectedFen], [start, end, 8000]);
+  assert.deepEqual([incomeFen, expenseFen, inFen, outFen], [800, 1500, 200, 500]);
+  assert.deepEqual(rows.map(({row, deltaFen}) => [row.id, deltaFen]),
+    [["lunch", -1500], ["pay", 800], ["out", -500], ["in", 200]]);
+  assert.equal(forAccount(book, card, end.id).interval, undefined);
+  assert.equal(forAccount(book, bank, "point-0").interval, undefined);
+});
+
 test("A6 · 各账户分别取最后核对和末笔交易，统计含首尾日", () => {
   const book = empty();
   confirm(book, wechat, 10000);
