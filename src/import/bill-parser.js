@@ -329,8 +329,81 @@
     return {rows,errors,source,through}
   }
 
+  // 招行「交易流水」不列每页小计，按记账顺序用相邻两笔的联机余额校验，跨页不重置。
+  function cmbPdf(pages) {
+    const rows = []
+    const names = ['记账日期','货币','交易金额','联机余额','交易摘要','对手信息']
+    const fields = {date:0,currency:1,amount:2,product:3,direction:4}
+    let period, previousBalanceFen
+    for (const [index,page] of pages.entries()) {
+      const number = index+1
+      const reject = message=>fail('PDF 第 '+number+' 页 · '+message)
+      const items = page.items.filter(a=>a.str.trim()).sort((a,b)=>b.y-a.y || a.x-b.x)
+      const header = items.find(a=>clean(a.str)===names[0])
+      const columns = header && items.filter(a=>Math.abs(a.y-header.y)<1).sort((a,b)=>a.x-b.x)
+      if (!columns || columns.length!==names.length || columns.some((a,i)=>clean(a.str)!==names[i])) {
+        reject('未识别招行交易流水完整表头，请使用银行原始文件')
+      }
+      const meta = items.filter(a=>a.y>header.y).map(a=>clean(a.str))
+      const accounts = meta.filter(s=>/^账号:.+/.test(s))
+      if (!index) {
+        period = meta.find(s=>/^\d{4}-\d\d-\d\d--\d{4}-\d\d-\d\d$/.test(s))?.split('--')
+        if (!period || !dateOf(period[0]) || !dateOf(period[1]) || period[0]>period[1]) reject('交易日期范围无效')
+        if (!meta.includes('招商银行交易流水') || accounts.length!==1) reject('未识别招行单账户流水')
+      } else if (accounts.length || meta.includes('招商银行交易流水')) {
+        reject('出现另一份账单，请按单个账户分别导入')
+      }
+      const footers = items.filter(a=>a.y<page.height/10 && a.x>columns[5].x && /^\d+\/\d+$/.test(clean(a.str)))
+      if (footers.length!==1 || clean(footers[0].str)!==number+'/'+pages.length) reject('页码不符，请检查是否缺页或顺序有误')
+      const amountLabel = items.find(a=>a.y<header.y && header.y-a.y<4*header.height &&
+        Math.abs(a.x-columns[2].x)<1 && clean(a.str)==='Amount')
+      if (!amountLabel) reject('未识别招行交易金额英文表头')
+
+      // 前五列同一基线左对齐。对手信息可能换行且含个人信息，不用它定位或填充备注。
+      const lines = []
+      for (const item of items) {
+        if (item.y>=amountLabel.y || item.y<=footers[0].y || item.x>=columns[5].x-1) continue
+        // 仅跳过末页底部的说明，不能让明细内的横线截断后续流水。
+        if (number===pages.length && item.y<page.height/8 && item.x<=header.x && /^[—―-]{4,}$/.test(item.str.trim())) {
+          if (items.some(a=>a.y<item.y && a.y>footers[0].y && a.x>columns[1].x-1 && a.x<columns[5].x-1)) {
+            reject('页尾说明区出现交易字段，请检查版式')
+          }
+          break
+        }
+        if (!lines.length || lines.at(-1)[0].y-item.y>=1) lines.push([])
+        lines.at(-1).push(item)
+      }
+      if (!lines.length) reject('没有可核对的交易明细')
+      for (const [i,line] of lines.entries()) {
+        const position = i+1
+        const invalid = message=>reject('第 '+position+' 笔 · '+message)
+        line.sort((a,b)=>a.x-b.x)
+        if (line.length!==5 || line.some((a,k)=>Math.abs(a.x-columns[k].x)>=1)) invalid('交易字段缺失或位置异常')
+        const [date,currency,amount,balance,summary] = line.map(a=>a.str.trim().normalize('NFKC'))
+        if (!/^\d{4}-\d\d-\d\d$/.test(date) || date<period[0] || date>period[1] || (rows.length && date<rows.at(-1).date)) {
+          invalid('记账日期超出范围或顺序异常')
+        }
+        if (!/^[+-]?[\d,]+\.\d\d$/.test(amount)) invalid('交易金额格式无效')
+        if (!/^[+-]?[\d,]+\.\d\d$/.test(balance)) invalid('联机余额格式无效')
+        const cells = [date,currency,amount,summary,amount.startsWith('-')?'支出':'收入']
+        let row, balanceFen
+        try {
+          row = transaction({line:rows.length+1,cells},fields,cells.length)
+          balanceFen = money(balance)*(balance.startsWith('-')?-1:1)
+        } catch (error) { invalid(error.message) }
+        const changeFen = row.type==='expense'?-row.fen:row.fen
+        if (previousBalanceFen!==undefined && previousBalanceFen+changeFen!==balanceFen) {
+          invalid('交易金额与联机余额变动不符，请检查流水是否连续')
+        }
+        previousBalanceFen = balanceFen
+        rows.push({...row,page:number,position})
+      }
+    }
+    return {rows,errors:[],source:'银行卡',account:'招商银行',through:'',pdfPages:pages.length}
+  }
+
   // 中国银行「账本明细清单」每页各有一份收支合计。整份校验通过才交给预览。
-  function bankPdf(pages) {
+  function bocPdf(pages) {
     const rows = []
     const names = ['交易卡号/账号','记账日期时间','币种','交易金额','交易类型','交易分类','交易渠道','交易附言及备注','对方卡号/账号','对方账户名称']
     const fields = {time:0,currency:1,amount:2,direction:3,product:4,category:5,note:6}
@@ -341,7 +414,7 @@
       const reject = message=>fail('PDF 第 '+number+' 页 · '+message)
       const items = page.items.filter(a=>a.str.trim()).sort((a,b)=>b.y-a.y || a.x-b.x)
       if (!items.some(a=>clean(a.str)==='中国银行账本明细清单')) {
-        reject('目前仅支持中国银行「账本明细清单」文字版 PDF')
+        reject('请选择中国银行「账本明细清单」或招商银行「交易流水」文字版 PDF')
       }
       const header = items.find(a=>clean(a.str)===names[0])
       const columns = header && items.filter(a=>Math.abs(a.y-header.y)<1).sort((a,b)=>a.x-b.x)
@@ -413,8 +486,12 @@
   async function parse(file) {
     try {
       if (!file?.size || file.size > maxBytes) fail('请选择非空且不超过 16 MB 的文件')
-      if (/\.pdf$/i.test(file.name)) return bankPdf(await PdfReader.read(file))
-      if (!/\.(xlsx|csv)$/i.test(file.name)) fail('请选择 CSV、XLSX 或中国银行 PDF 文件')
+      if (/\.pdf$/i.test(file.name)) {
+        const pages = await PdfReader.read(file)
+        if (!pages.length) fail('PDF 没有可读取的页面')
+        return pages[0].items.some(a=>clean(a.str)==='招商银行交易流水')?cmbPdf(pages):bocPdf(pages)
+      }
+      if (!/\.(xlsx|csv)$/i.test(file.name)) fail('请选择 CSV、XLSX 或中行、招行文字版 PDF 文件')
       const bytes = new Uint8Array(await file.arrayBuffer())
       return parseLines(/\.xlsx$/i.test(file.name) ? await xlsx(bytes) : csv(bytes))
     } catch (error) {

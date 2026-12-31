@@ -277,10 +277,13 @@ function paymentLabel(row,full) {
   return safe(full && row.account!==row.channel && row.account!=='仅统计'
     ? `${row.channel} · ${row.account}` : row.channel)
 }
+function transactionTime(row) {
+  return row.dateOnly?'—':row.time
+}
 function rowHTML(row,full) {
   const incoming = row.type === 'income'
   return `<button class="entry ${full?'full':''}" data-action="edit" data-value="${safe(row.id)}" title="编辑或删除这笔流水">
-    <time>${full?`<span>${row.date}</span> `:''}${row.time}</time>
+    <time>${full?`<span>${row.date}</span> `:''}${transactionTime(row)}</time>
     <span class="note">${safe(row.note||row.category)}</span>
     ${full?`<span class="tag">${safe(row.category)}</span>`:''}
     <span class="method">${paymentLabel(row,full)}${row.statsOnly?'<small class="statsOnly">仅统计</small>':''}</span>

@@ -31,9 +31,12 @@ function previewDialog(parsed,hash,filename) {
   let plan
   const originals = new Map(parsed.rows.map(r=>[r.line,r]))
   const pdf = parsed.pdfPages && summary(parsed.rows)
+  const pdfCheck = parsed.account==='招商银行'
+    ? (parsed.rows.length>1?'已按联机余额核对相邻流水':'仅一笔，无法核对相邻联机余额')
+    : '收支均已核对'
   const omitted = new Set()
   const body = `<div class="billInfo"><span title="${safe(filename)}">${safe(filename)}</span>${period}</div>
-    ${pdf?`<div class="billInfo pdfCheck">原件 ${parsed.pdfPages} 页收支均已核对　·　支出 ${price(pdf.expenseFen)}　收入 ${price(pdf.incomeFen)}</div>`:''}
+    ${pdf?`<div class="billInfo pdfCheck">原件 ${parsed.pdfPages} 页${pdfCheck}　·　支出 ${price(pdf.expenseFen)}　收入 ${price(pdf.incomeFen)}</div>`:''}
     <div class="fields importFields">
       <label>账单来源<select name="source">${options(Book.sources,parsed.source)}</select></label>
       <label>账单账户<select name="account" required></select></label>

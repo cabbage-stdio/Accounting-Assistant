@@ -50,4 +50,32 @@ function demoEntries(anchor) {
   return entries;
 }
 
-module.exports = { demoEntries }
+// 招行两页虚构文字层，第一页的对手信息跨行。
+function cmbPage(number) {
+  const items = [], x = [36,99,156,235,308,418], y = number===1?587:790
+  const add = (str,x,y)=>items.push({str,x,y,width:str.length*6,height:10})
+  const line = (cells,baseline)=>cells.forEach((text,i)=>add(text,x[i],baseline))
+  if (number===1) {
+    add('招商银行交易流水',258,780)
+    add('2025-01-01 -- 2025-02-28',239,743)
+    add('账号：123456789012',261,705)
+    add('验证码：TESTCODE',261,630)
+  }
+  line(['记账日期','货币','交易金额','联机余额','交易摘要','对手信息'],y)
+  line(['Date','Currency','Transaction','Balance','Transaction Type','Counter Party'],y-23)
+  add('Amount',156,y-29)
+  if (number===1) {
+    line(['2025-01-31','CNY','-15.00','1,085.00','消费'],y-49)
+    add('虚构收款人',418,y-43)
+    add('虚构账号',418,y-55)
+  } else {
+    line(['2025-02-01','CNY','8.00','1,093.00','退款','虚构付款人'],y-49)
+    line(['2025-02-01','CNY','-0.01','1,092.99','消费'],y-78)
+    add('————————————————————',35,80)
+    add('说明',35,70)
+  }
+  add(number+'/2',540,30)
+  return {width:595,height:842,items:items.reverse()}
+}
+
+module.exports = { demoEntries, cmbPage }

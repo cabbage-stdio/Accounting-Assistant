@@ -12,7 +12,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("记账助手")]
 [assembly: AssemblyProduct("记账助手")]
 [assembly: AssemblyDescription("打开本机记账助手")]
-[assembly: AssemblyVersion("1.8.2.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 
 internal static class Launcher
 {

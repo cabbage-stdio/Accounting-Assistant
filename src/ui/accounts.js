@@ -33,7 +33,7 @@ function accounts() {
     <p>按住眼睛查看，松开隐藏。未录入余额的账户按已记净变动估算。</p>
     ${accountNames.map(name=>{
       const {checkpoint,last,through,differences} = accountState[name]
-      const status = [through?'账单至 '+through:'账单截止日未知',last?'末笔 '+last.date+' '+last.time:'暂无流水']
+      const status = [through?'账单至 '+through:'账单截止日未知',last?'末笔 '+last.date+' '+transactionTime(last):'暂无流水']
       const label = checkpoint?'核对余额':'录入余额'
       return `<div class="accountRow">
         <button data-action="account" data-value="${name}">${icon('wallet')}<span>${name} ${icon('arrowRight',14)}
@@ -159,7 +159,7 @@ function differenceDialog(id) {
       实际 ${price(to.fen)} − 预计 ${price(expectedFen)} ＝ <b>差额 ${price(to.fen-expectedFen)}</b></div>
     <p>只列两次核对之间影响该账户余额的流水。互转本金不计入收支。</p>
     ${rows.length?`<div class="previewRows">${rows.map(({row,kind,deltaFen})=>`<div class="differenceRow">
-      <span><small>${row.date} ${row.time} · ${labels[kind]}</small>
+      <span><small>${row.date} ${transactionTime(row)} · ${labels[kind]}</small>
         ${kind==='in'||kind==='out'?`${row.from} → ${row.to}　${safe(row.note)}`:reviewNote(row)}</span>
       <b>${deltaFen>0?'+':''}${price(deltaFen)}</b></div>`).join('')}</div>`:'<p>此区间没有影响余额的流水。</p>'}
     </div>`,'完成',()=>{})
@@ -221,7 +221,7 @@ function reviewRows() {
       <button class="secondary" data-action="account" data-value="${g.account}">查看流水</button></div>`).join('')}
     ${!pending.length&&!gaps.length?empty(filtered?'没有符合条件的记录':'已全部核对'):visible.map(row=>`<div class="reviewRow">
       <div><strong>${reviewNote(row)}　${expense(row)?'−':'+'}${price(row.fen)}</strong>
-      <p>${row.date}　${row.time}　${safe(row.source||row.channel)} · ${reviewAccount(row)}${row.line?' · 第 '+safe(row.line)+' 行':''}<br>${safe(row.reason||'')}</p></div>
+      <p>${row.date}　${transactionTime(row)}　${safe(row.source||row.channel)} · ${reviewAccount(row)}${row.line?' · 第 '+safe(row.line)+' 行':''}<br>${safe(row.reason||'')}</p></div>
       <button class="textLink" data-action="ignore" data-value="${safe(row.id)}">不入账</button>
       ${index.hasEntry(row)?`<button class="textLink" data-action="match" data-value="${safe(row.id)}">关联已有</button>`:''}
       ${index.hasTransfer(row)?`<button class="textLink" data-action="linkTransfer" data-value="${safe(row.id)}">关联互转</button>`:''}
@@ -250,7 +250,7 @@ function batchReviewDialog(key) {
     <div class="previewRows">
       ${rows.map(row=>`<label class="batchItem">
         <input type="checkbox" name="row" value="${safe(row.id)}" checked>
-        <small>${row.date} ${row.time}</small>
+        <small>${row.date} ${transactionTime(row)}</small>
         <span>${reviewNote(row)}</span>
         <b>${spending?'−':'+'}${price(row.fen)}</b>
       </label>`).join('')}
@@ -298,7 +298,7 @@ function batchReviewDialog(key) {
 function linkTransferDialog(id) {
   const row = book.pending.find(p=>p.id===id)
   const transfers = Book.matchingTransfers(book,row)
-  dialog('关联已记互转',`<p>${row.date} ${row.time}　${row.account}　${price(row.fen)}</p>
+  dialog('关联已记互转',`<p>${row.date} ${transactionTime(row)}　${row.account}　${price(row.fen)}</p>
     <label class="extra">对应的互转<select name="target" required><option value="">请选择</option>
       ${transfers.map(t=>`<option value="${safe(t.id)}">${t.time} · ${t.from} → ${t.to} · ${price(t.fen)}</option>`).join('')}
     </select></label><p>确认此账单与已记互转对应。关联后双方余额和收支保持不变。</p>`,'确认关联',v=>
@@ -307,10 +307,10 @@ function linkTransferDialog(id) {
 function matchDialog(id) {
   const row = book.pending.find(p=>p.id===id)
   const matches = Book.matches(book,row)
-  dialog('关联已有流水',`<p>${row.date} ${row.time}　${reviewAccount(row)}　${safe(row.note||row.category)}　${price(row.fen)}</p>
+  dialog('关联已有流水',`<p>${row.date} ${transactionTime(row)}　${reviewAccount(row)}　${safe(row.note||row.category)}　${price(row.fen)}</p>
     ${matches.some(m=>m.date!==row.date)?'<p class="warning">有跨日同额候选，请核对交易时间和扣款账户。独立交易请取消并选择「核对」。</p>':''}
     <label class="extra">选择同一笔交易<select name="target" required>
-    <option value="">请选择</option>${matches.map(m=>`<option value="${safe(m.id)}">${m.date} ${m.time} · ${reviewAccount(m)} · ${safe(m.note||m.category)} · ${price(m.fen)}</option>`).join('')}</select></label>
+    <option value="">请选择</option>${matches.map(m=>`<option value="${safe(m.id)}">${m.date} ${transactionTime(m)} · ${reviewAccount(m)} · ${safe(m.note||m.category)} · ${price(m.fen)}</option>`).join('')}</select></label>
     <p>保留原流水的金额、账户、分类和备注。关联后余额和收支不变。${matches.some(m=>m.statsOnly)?'选中「仅统计」流水也不会扣款。':''}</p>`,'确认关联',v=>
     saveChange('已关联，收支不变',draft=>Transactions.link(draft,row,matches.find(m=>m.id===v.target))))
 }

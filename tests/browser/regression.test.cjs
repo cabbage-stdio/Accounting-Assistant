@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const {pathToFileURL} = require('node:url')
 const {chromium} = require('playwright')
+const {cmbPage} = require('../fixtures.cjs')
 
 let browser
 before(async()=>{ browser = await chromium.launch({channel:'msedge',headless:true}) })
@@ -353,6 +354,37 @@ async function previewFile(win,csv=sampleBill) {
   await win.click('核对明细入账')
   await win.page.locator('.counts').waitFor()
 }
+
+test('招行 PDF · 锁定银行卡账户，仅按记账日显示，导入每日账本不更新存款',async t=>{
+  const {page,click,field} = await openLedger(t)
+  await page.evaluate(pages=>{ PdfReader.read = async()=>pages },[cmbPage(1),cmbPage(2)])
+  async function load() {
+    await click('导入账单')
+    await field('bill').setInputFiles({name:'虚构.pdf',mimeType:'application/pdf',buffer:Buffer.from('test')})
+    await page.locator('#statementTotals').waitFor()
+  }
+  await load()
+  assert.match(await page.locator('.statementHead').innerText(),/招商银行/)
+  assert.match(await page.locator('#statementTotals').innerText(),/¥15\.01/)
+  await click('核对明细入账')
+  assert.equal(await field('source').inputValue(),'银行卡')
+  assert.equal(await field('account').inputValue(),'招商银行')
+  assert.ok(await field('source').isDisabled() && await field('account').isDisabled())
+  assert.match(await page.locator('.pdfCheck').innerText(),/联机余额/)
+  assert.doesNotMatch(await page.locator('#preview').innerText(),/00:00|虚构收款人/)
+  await click('放弃导入')
+  await load()
+  await click('导入每日账本')
+  await click('确认导入')
+  await page.locator('dialog').waitFor({state:'hidden'})
+  assert.deepEqual(await page.locator('.details .entry time').allTextContents(),['—','—'])
+  assert.equal(await page.evaluate(()=>balance('total')),0)
+  await click('全部流水')
+  const [csv] = await Promise.all([page.waitForEvent('download'),click('导出明细')])
+  const exported = require('node:fs').readFileSync(await csv.path(),'utf8')
+  assert.match(exported,/"2025-02-01"/)
+  assert.doesNotMatch(exported,/00:00/)
+})
 
 test('导入记录 · 撤销前展示影响，取消不改账，保留原件，可重导并保护编辑后的流水',async t=>{
   const {page,click,field,save,record} = await openLedger(t)

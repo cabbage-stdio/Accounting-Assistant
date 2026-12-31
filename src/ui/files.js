@@ -13,7 +13,7 @@ function download(name,content,type) {
 function exportRows(rows) {
   // 即使备注以公式字符开头，表格软件也应按文本打开。
   const cell = value=>'"'+String(value).replace(/^(\s*[=+\-@＝＋－＠])/,"'$1").replaceAll('"','""')+'"'
-  const lines = rows.map(r=>[r.date+' '+r.time,expense(r)?'支出':'收入',yuan(r.fen).replaceAll(',',''),
+  const lines = rows.map(r=>[r.dateOnly?r.date:r.date+' '+r.time,expense(r)?'支出':'收入',yuan(r.fen).replaceAll(',',''),
     r.account,r.channel,r.category,r.note||'',r.statsOnly?'仅统计':'计入余额'].map(cell).join(','))
   download('收支明细-'+today()+'.csv','\uFEFF交易时间,收支,金额,实际账户,收付渠道,分类,备注,记账方式\r\n'+lines.join('\r\n'),'text/csv;charset=utf-8')
   notify('已发起导出，共 '+rows.length+' 笔。请妥善保管明细。')
@@ -28,7 +28,7 @@ function importDialog() {
       <small>先看每天的收支和明细，再决定是否导入</small>
       <input type="file" name="bill" aria-label="选择账单文件" required accept=".xlsx,.csv,.pdf">
     </label>
-    <small class="fileTypes">CSV、单表 XLSX 或中行「账本明细清单」文字版 PDF · 最大 16 MB</small>
+    <small class="fileTypes">CSV、单表 XLSX 或文字版 PDF（中行「账本明细清单」、招行「交易流水」）· 最大 16 MB</small>
     ${saved.length?`<section class="statementHistory"><h3>已存汇总</h3>
       ${saved.map((s,i)=>{
         const {incomeFen,expenseFen} = BillParser.totals(s.months)
@@ -82,7 +82,8 @@ function statementDialog(report,parsed,filename) {
   const actions = parsed?'<button type="button" class="textLink" id="postDetails" aria-label="核对明细入账">核对明细入账<small>影响余额</small></button>':
     '<button type="button" class="danger" id="removeStatement">删除汇总</button>'
   dialog(title,`<div class="statementHead">
-      <span>${source}<small>${statementPeriod(report)}</small></span>${period}</div>
+      <span>${parsed?.account||source}<small>${statementPeriod(report)}</small></span>${period}</div>
+    ${parsed?.account==='招商银行'?'<small class="statementHint">招行流水仅提供记账日期，无具体时间。联机余额只用于核对相邻流水，不会覆盖账户余额。</small>':''}
     <div id="statementTotals" aria-live="polite"></div>
     <div id="statementDays"></div>
     ${errors.length?`<details class="statementErrors"><summary>${errors.length} 行异常，未计入。修正后可直接导入或保存汇总。</summary>
@@ -132,7 +133,7 @@ function statementDialog(report,parsed,filename) {
       day.ontoggle = ()=>{
         if (!day.open || day.childElementCount>1) return
         day.insertAdjacentHTML('beforeend',byDate.get(day.dataset.date).map(r=>
-          `<div class="statementDetail"><span>${r.dateOnly?'—':r.time}</span><span>${safe(r.note||r.category||'无备注')}</span>
+          `<div class="statementDetail"><span>${transactionTime(r)}</span><span>${safe(r.note||r.category||'无备注')}</span>
           <span>${r.summarySkip?'未计入 ':expense(r)?'−':'+'}${price(r.fen)}</span></div>`).join(''))
       }
     }
@@ -279,7 +280,7 @@ function undoImportDialog(original,index,{next,entries,pending}) {
     <div class="clearCounts"><span>移除收支 <b>${entries.length} 笔</b></span><span>待核对 <b>${pending.length} 笔</b></span>
       <span>移除收入 <b>${price(incomeFen)}</b></span><span>移除支出 <b>${price(expenseFen)}</b></span></div>
     <details><summary>查看本批明细</summary><div class="previewRows">${[...entries,...pending].map(r=>
-      `<div class="differenceRow"><span><small>${r.date} ${r.time} · ${reviewAccount(r)}${r.reason?' · 待核对':''}</small>
+      `<div class="differenceRow"><span><small>${r.date} ${transactionTime(r)} · ${reviewAccount(r)}${r.reason?' · 待核对':''}</small>
         ${reviewNote(r)}</span><b>${expense(r)?'−':'+'}${price(r.fen)}</b></div>`).join('')}</div></details>
     <p>${changes.length?'预计存款变化　'+changes.join('，'):'预计存款不变'}。${batch.statsOnly?'':'将重算核对差额和账单截止日。'}</p>
     <p>只移除本批流水和查重凭据，保留原件汇总和其他批次。可重新导入原文件。${desktop?'也可在下次记账前恢复上个版本。':'建议先在设置中导出备份。'}</p>

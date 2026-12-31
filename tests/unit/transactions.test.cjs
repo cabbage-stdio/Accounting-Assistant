@@ -9,6 +9,24 @@ const fields = {date:'2026-06-30',time:'23:59',fen:1500,account:'招商银行',c
 const imported = {...fields,id:'wx',source:'微信支付',line:3,hasId:true}
 const pending = {...imported,id:'bank',source:'银行卡',date:'2026-07-01',time:'00:01',reason:'跨日可能重复'}
 
+test('只提供日期的银行流水核对和编辑时可留空，补填午夜后保留准确时间',()=>{
+  const original = Book.create()
+  const row = {...pending,time:'00:00',dateOnly:true,hasId:false}
+  original.pending.push(row)
+  const draft = structuredClone(original)
+  const input = {...fields,date:row.date,time:''}
+  assert.equal(Transactions.entryChange(original,{pending:row})(draft,input),undefined)
+  assert.equal(draft.entries[0].dateOnly,true)
+  const edit = Transactions.entryChange(draft,{row:draft.entries[0]})
+  const changed = structuredClone(draft)
+  assert.equal(edit(changed,{...input,note:'已核对'}),undefined)
+  assert.equal(changed.entries[0].dateOnly,true)
+  assert.equal(changed.entries[0].time,'00:00')
+  assert.equal(edit(draft,{...input,time:'00:00'}),undefined)
+  assert.equal(draft.entries[0].dateOnly,undefined)
+  assert.equal(draft.entries[0].time,'00:00')
+})
+
 test('仅统计核对和修改保留来源及记账方式，不能篡改账户或变成互转',()=>{
   const book = Book.create()
   const row = {...pending,statsOnly:true}

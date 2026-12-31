@@ -20,9 +20,13 @@
         account:entry?.statsOnly?entry.account:fields.account,channel:entry?.statsOnly?entry.channel:fields.channel}
       if (type==='expense' && !Book.expenseCategory(draft,category)) return '分类已变更，请重新选择。'
       if (entry?.statsOnly) item.statsOnly = true
+      // 留空沿用原件的仅日期标记。明确补填 00:00 时应按真实的午夜处理。
+      if (entry?.dateOnly && time==='') {
+        item.time = entry.time
+        item.dateOnly = true
+      }
       if (pending) {
         if (pending.source) Object.assign(item,{source:pending.source,line:pending.line,hasId:pending.hasId})
-        if (pending.dateOnly && time===pending.time) item.dateOnly = true
         const candidates = book=>[Book.matches(book,item),Book.matchingTransfers(book,item)]
         if (!same(candidates(opened),candidates(draft))) return '可能重复的流水或互转已变更，请关闭弹窗后重新核对。'
       } else if (!row) {
@@ -40,7 +44,7 @@
       }
       if (pending) Book.resolve(draft,pending.id)
       if (current) {
-        if (current.time!==time) delete current.dateOnly
+        if (!item.dateOnly) delete current.dateOnly
         Object.assign(current,item)
       } else draft.entries.unshift({id:pending?.id||crypto.randomUUID(),...item})
       if (!item.statsOnly) {

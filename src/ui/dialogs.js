@@ -114,7 +114,7 @@ function entryDialog({row,category,pending}={}) {
       ${statsOnly?'':field('account','实际账户',options(accountNames,account))}
       ${statsOnly?'':field('channel','收付渠道','')}
       <label>日期<input type="date" name="date" min="1900-01-01" max="${today()}" value="${date}" required></label>
-      <label>时间<input type="time" name="time" value="${time}" required></label>
+      <label>时间${entry?.dateOnly?'（原件未提供）':''}<input type="time" name="time" value="${entry?.dateOnly?'':time}" ${entry?.dateOnly?'':'required'}></label>
     </div>
     <label class="reviewConfirm rememberRule"><input type="checkbox" name="remember"><span></span></label>`
   const change = Transactions.entryChange(book,{row,pending})
@@ -172,7 +172,7 @@ function entryDialog({row,category,pending}={}) {
   }
 }
 function deleteEntry(row) {
-  dialog('删除这笔流水？',`<p>${row.date} ${row.time}　${safe(row.note||row.category)}　${price(row.fen)}</p>
+  dialog('删除这笔流水？',`<p>${row.date} ${transactionTime(row)}　${safe(row.note||row.category)}　${price(row.fen)}</p>
     <p>${safe(row.account)} · ${expense(row)?'支出':'收入'}。${row.statsOnly?'删除后只会更新收支统计，不影响存款余额':'删除后会重新计算收支与余额'}，重新导入原文件不会恢复已删除的交易。</p>`,'确认删除',()=>
     saveChange('已删除这笔流水',draft=>Transactions.deleteEntry(draft,row)))
 }
